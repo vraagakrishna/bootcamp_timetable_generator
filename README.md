@@ -1,2 +1,300 @@
-# bootcamp_timetable_generator
-Bootcamp Timetable Generator
+# Bootcamp Timetable Generator
+
+## 1. Purpose
+
+A bootcamp runs groups (cohorts) that each stay for 7 months. The team builds the monthly teaching and help-session timetable by hand, which is slow and error-prone, because it must respect instructor availability, roles, topics and holidays.
+
+This application captures master data (topics, instructors, groups, holidays, settings) and each month's details, then **generates the monthly timetable automatically** and flags anything that needs a human decision.
+
+This document describes the problem and the solution only. It does not choose a programming language, framework or user interface. Those decisions come later.
+
+---
+
+## 2. Core Concepts
+
+| Term | Meaning |
+|------|---------|
+| **Instructor** | A person who teaches, runs help sessions, or both. |
+| **Group** | A cohort of students. Each group stays for 7 months. A new group does not have to start every month. |
+| **Merged groups** | Two or more groups that attend the same teaching sessions together. |
+| **Main Topic** | The subject area, for example Development. A month has one or more main topics. A main topic is never taught on its own. It is always divided into sub topics. |
+| **Sub Topic** | A specific subject within a main topic, for example Python, Java or SQL. The lesson plan is built from sub topics. |
+| **Sub Topic part** | The block of lessons in a month that covers one sub topic. One instructor is in charge of the whole part. |
+| **Teaching session** | A class for a group on one of its teaching days. It has one instructor. |
+| **Help session** | A support session where students get help with errors and issues. Shared by all groups. |
+| **Holiday** | A date or date range on which no sessions take place (public holidays and the festive break). |
+
+Every session, teaching or help, runs **18:00 to 20:00 (2 hours)** and is **paid per session**.
+
+---
+
+## 3. Master Data
+
+Master data is captured once and changed only when something changes.
+
+### 3.1 Main Topics
+- A list of main topics (for example Development).
+- The user can add a new main topic at any time.
+- **Every main topic must have at least one sub topic.** A main topic cannot be saved without one.
+
+### 3.2 Sub Topics
+- Each sub topic belongs to exactly one main topic (for example Python, Java and SQL under Development).
+- A main topic can be split into **any number** of sub topics.
+- The user can add a new sub topic in the master list, **or while building a month's lesson plan** (see 4.2). A sub topic added in a lesson plan is **also added to the master list** under its main topic.
+- Sub topics are shown as **"Main Topic: Sub Topic"** everywhere they appear outside the master list (instructors, lesson plans, timetable, calendars).
+
+### 3.3 Instructors
+
+| Field | Details |
+|-------|---------|
+| Name | Free text. |
+| Role | Checkboxes, any combination: **Teaching**, **Help session**. At least one must be ticked. |
+| Pay per teaching session | Input appears **only when Teaching is ticked**. |
+| Pay per help session | Input appears **only when Help session is ticked**. |
+| Sub topics they can teach | Picked from the master sub topics (dropdown, with "add new"), displayed as "Main Topic: Sub Topic". Appears **only when Teaching is ticked**. |
+| Days not available | Recurring weekdays (for example "every Friday") and/or specific dates or date ranges. |
+
+### 3.4 Groups (Data Set 1: group master data)
+Information that does not change from month to month.
+
+| Field | Details |
+|-------|---------|
+| Group number | Identifier for the group. |
+| Start month | The month the group started. **Can be in the past.** |
+| Preferred teaching days | A standard pattern (**Monday and Wednesday**, or **Tuesday and Thursday**), or individually chosen weekdays. Used as the default each month. |
+
+Groups are **never removed automatically**, even after their 7 months are finished. The user can delete a group manually.
+
+### 3.5 Holidays
+- A master table of holidays. Each entry has a **name**, a **start date** and an **end date**. A single-day holiday has the same start and end date, and a range covers several days.
+- The table is **pre-filled** with the South African public holidays. The user can **add, edit or remove** entries, for example when a new or one-off holiday is declared.
+- **Festive Holidays** is one of the entries. **The user chooses its date range** each year.
+- If a holiday falls on a Sunday and the following Monday is also declared a holiday, that Monday is added as its own entry.
+- **No sessions happen on a holiday.** All holidays, including the festive break, are handled by the same flagging logic (see section 7). There is no separate flow for December and January.
+
+### 3.6 Month Groupings
+- A configurable list of months that **count together as one month**.
+- **December and January together count as one month** by default.
+- This is configurable in master data, so the user can change it or add other groupings.
+- A grouped month counts as **one programme month** for every group, is planned once (one set of monthly details, one lesson count, one budget), and shows both months on the calendar.
+
+### 3.7 System Settings
+
+| Setting | Details |
+|---------|---------|
+| Session time | Default 18:00 to 20:00. |
+| Main topics per month | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2. |
+| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed. |
+| Track timetable changes | On/off switch (see section 9.3). |
+
+### 3.8 Display Formatting
+Topic names are shown consistently on every screen and in the final timetable:
+- Each word that starts with a lowercase letter has its first letter changed to uppercase. For example, "web development" becomes "Web Development".
+- A word that already starts with an uppercase letter is **left exactly as it is**. For example, "SQL" stays "SQL".
+
+---
+
+## 4. Monthly Data
+
+### 4.1 Group Monthly Details (Data Set 2)
+Captured for each month being planned (or grouped month, such as December and January). This is what the timetable is generated from.
+
+| Field | Details |
+|-------|---------|
+| Month | The month being planned. The timetable covers **this month only**. |
+| Groups | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data. |
+| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data. |
+| Teaching days | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1. |
+| Main topic(s) | One or more main topics for the month, within the limit in the system settings. |
+| Lesson plan | The month divided into sub topics, in teaching order (see 4.2). |
+
+**Merged and linked groups.** Groups can share monthly data in two ways:
+1. **Chips:** put several group numbers in one record (for example Group 1 and Group 2). They attend one shared teaching session, scheduled once and paid once, with one instructor.
+2. **Same as:** keep a group as a separate record with a **"Same as" dropdown** that copies the monthly data of another group.
+
+### 4.2 Lesson Plan (month divided into sub topics)
+
+The month is **divided into sub topics**. The main topic is never taught as it is. The lesson plan is built from sub topics only.
+
+**Example.** In November 2026, Development is the main topic for Group 5. The lesson plan for Group 5 is made of Development sub topics, such as Python, Java and SQL, in the order they will be taught.
+
+The order of the steps matters:
+
+1. **Teaching days are populated first.** The month's calendar is built from the teaching days, and any days that fall in a holiday are flagged and resolved (see section 7).
+2. The system counts the **number of lessons** available in the month (for example 10).
+3. The user picks the **main topic(s)** for the month, within the limit in the system settings.
+4. For each main topic, the user picks its **sub topics** from the master list. If a needed sub topic does not exist, the user **adds it here**, and it is **also saved to the master list** under that main topic.
+5. The user **splits the lessons between the sub topics, in teaching order**. For example, 10 lessons might be split as Python 4, Java 3, SQL 3. Each sub topic part is one block of lessons.
+6. For each part, the user can **optionally assign an instructor**. If left empty, the system suggests one from the instructors who can teach that sub topic.
+
+Rules:
+- The split must add up to the number of lessons in the month. The system shows how many lessons are still unassigned.
+- The sub topics are in teaching order, chosen by the user. Month 2 is not forced to use the second topic captured.
+- Different groups can be taught different sub topics under the same main topic in the same month.
+- Only instructors with that sub topic on their list can be assigned to it.
+- **One instructor is in charge of a whole sub topic part.** Dividing the month into sub topics is what lets the month be shared between several instructors.
+
+### 4.3 Monthly Budget
+
+| Field | Details |
+|-------|---------|
+| Month | The month being planned (or grouped month). |
+| Budget | The maximum total instructor cost for that month. |
+
+---
+
+## 5. Session Pattern
+
+### 5.1 Teaching sessions
+- Each group has a teaching session on each of its teaching days for that month.
+- Each teaching session has **one instructor**: the instructor in charge of that sub topic part, unless a one-session replacement is recorded (see 9.2).
+
+### 5.2 Help sessions
+- A help session takes place on **the day after each teaching day**. For example, a class on Monday means a help session on Tuesday.
+- **Fridays have no teaching.** There is a help session every Friday for all groups.
+- **Help sessions are shared by all groups.** Each help session is one session for every group, including Fridays. It is scheduled once and paid once.
+- Each help session needs the **minimum number of instructors** from the system settings (2, and 3 on Fridays).
+- A Thursday class leads to a Friday help session, which is the same Friday session shared by all groups.
+- On the same day, one group can have a teaching session while another group has a help session.
+
+### 5.3 Example weekly patterns
+
+| Group pattern | Teaching | Help sessions |
+|---------------|----------|---------------|
+| Monday and Wednesday | Mon, Wed | Tue, Thu, Fri |
+| Tuesday and Thursday | Tue, Thu | Wed, Fri |
+
+---
+
+## 6. Scheduling Rules
+
+### 6.1 Hard rules (must never be broken)
+
+1. No session on a holiday (a single day or any day inside a holiday range).
+2. Nothing is scheduled outside the month being planned. Any date outside the month (or grouped month) is not accepted.
+3. An instructor is never assigned on a day they are not available.
+4. All sessions run 18:00 to 20:00, so an instructor can do **only one session per day** (no clashes). The same instructor can still teach two different groups in the same month.
+5. Only instructors with the Teaching role teach, and only instructors with the Help session role run help sessions.
+6. An instructor only teaches sub topics on their list.
+7. Every teaching session has exactly one instructor.
+8. **One instructor is in charge of a whole sub topic part.** The instructor can only be replaced if they have an issue, and then only for single sessions (see 9.2).
+9. Every help session has at least the required number of instructors (2, and 3 on Fridays).
+10. Every main topic used in a plan is taught through its sub topics. The lesson plan contains sub topics only.
+11. The number of main topics in a month stays within the limit in the system settings.
+12. The total cost for the month does not exceed the monthly budget.
+13. Flagged days are resolved manually before a timetable is generated (see section 7).
+
+### 6.2 Soft rules (balanced where possible)
+
+1. The cheapest valid timetable is preferred when several are equally good.
+
+### 6.3 When no valid timetable exists
+The application must not silently produce a broken timetable. It reports what prevented a solution, for example "No instructor can teach Development: SQL on Tuesday 12 May", "Friday help session has only 2 of 3 instructors available" or "Budget is R2,300 short", so the team can fix the inputs and try again.
+
+---
+
+## 7. Holiday Flagging
+
+One flagging logic covers every holiday, including public holidays and the festive break.
+
+- When a group's monthly details are captured, the system checks both its **teaching days and its help session days** against the Holidays table, including date ranges.
+- Only the part of a holiday that falls **inside the month being planned** is considered. A holiday range that runs into another month does not add dates to this timetable.
+- If a teaching day falls on a holiday, the date is **flagged**.
+- If a help session day falls on a holiday, it is **also flagged**. A holiday on a Friday flags that Friday's help session.
+- For every flagged day, the user **manually chooses another day** inside the month (or decides to skip it). A replacement outside the month is not accepted. The system does not move sessions on its own.
+- If a teaching day is moved, its help session follows (the day after the new teaching day), and that new day is checked again against the Holidays table.
+- During the Festive Holidays range, every teaching and help day in the range is flagged, so the user chooses the days manually.
+
+---
+
+## 8. Calendar View
+
+A small monthly calendar shows the plan clearly, with a **different colour for each**:
+
+- **Holidays** (public holidays and the festive break)
+- **Teaching sessions**
+- **Help sessions**
+- **Flagged days that need a decision**
+
+A legend explains each colour. Calendars can be shown for the whole month (both months for a grouped month), per group, and per instructor.
+
+---
+
+## 9. Changes, Substitutions and Tracking
+
+### 9.1 Instructor becomes unavailable
+If an instructor in charge of a sub topic part is not available on a session day, that session is flagged and the timetable can be changed by assigning someone else for that session.
+
+### 9.2 Replacing an instructor
+- An instructor stays in charge of the **whole sub topic part**. They are only replaced when they have an issue.
+- A replacement applies to **one session at a time**. The replacement instructor takes **only that session**. The original instructor stays in charge of all the other sessions in the part.
+- This can happen for **any session**, including on the day itself.
+- The timetable is **swapped** to show who actually delivers the session.
+- The cost for that session is calculated at the **replacement's own rate**.
+
+### 9.3 Changes after publishing
+- A published timetable **can be changed**.
+- When the "Track timetable changes" setting is **on**, each change is recorded (who changed what, and when).
+- The setting is **configurable**. When it is **off**, only the **final updated timetable** is shown. No record of the changes is kept.
+
+---
+
+## 10. Outputs
+
+- The monthly timetable: each day shows the teaching sessions (group, "Main Topic: Sub Topic", instructor) and the shared help session (instructors).
+- A calendar per group and per instructor (see section 8).
+- Total cost for the month against budget.
+- The number of sessions per instructor for the month.
+- A list of flagged days, warnings and rule violations.
+- The change history, when tracking is on.
+
+---
+
+## 11. Typical Monthly Flow
+
+1. Update master data if needed: main topics and sub topics, instructors (roles, pay, sub topics, availability), holidays (including the Festive Holidays range), month groupings, settings.
+2. Add any new group to Data Set 1 (only if a group is starting).
+3. Create the month's Data Set 2: pick groups with chips, check the programme month, and adjust teaching days if needed.
+4. Resolve flagged days (teaching and help session days that fall on holidays), choosing replacement days inside the month.
+5. Choose the main topic(s) and divide the month into sub topics in teaching order, adding new sub topics if needed, and optionally assign instructors.
+6. Enter the month's budget.
+7. Generate the timetable and review warnings.
+8. Adjust and regenerate if needed, then approve and publish.
+9. During the month, record one-session replacements and other changes on the timetable.
+
+---
+
+## 12. Open Questions (to confirm with the team)
+
+- When one instructor cannot cover every session of their sub topic part (for example, they are unavailable on some days), should the generator pick a different instructor for the whole part, or keep them and flag the single sessions for replacement?
+- What is the right default for the number of main topics per month? (Assumed a minimum of 1 and a maximum of 2, configurable.)
+- For a grouped month such as December and January, is the budget one amount for the whole period? (Assumed yes.)
+- Can the programme month shown for a group be overridden manually if it is wrong?
+- When a month has two main topics, do they share the month's lessons (as sub topics in one teaching order)? (Assumed yes.)
+
+---
+
+## 13. Out of Scope for Now
+
+- Choice of programming language, framework and database.
+- User interface and visual design.
+- User accounts, login and permissions.
+- Workload limits for instructors.
+- Meeting links for sessions. These will be added separately.
+
+---
+
+## 14. Data Privacy Note
+
+Pay rates and instructor details are confidential. During early development, use **invented sample data** only, and do not store real pay figures anywhere the company does not control.
+
+---
+
+## 15. Next Steps
+
+1. Agree the rules in section 6 and answer the open questions in section 12 with the team.
+2. Design the data model (main topics, sub topics, instructors, groups, monthly details, lesson plans, sessions, holidays, month groupings, settings).
+3. Build a small working version with sample data (about 10 instructors, 3 groups, 1 month).
+4. Compare the generated timetable with a month the team has already built by hand.
+5. Plan how it should be presented to users.
+6. 
