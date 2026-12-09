@@ -90,12 +90,13 @@ Groups are **never removed automatically**, even after their 7 months are finish
 
 ### 3.7 System Settings
 
-| Setting                           | Details                                                                                                                                   |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Session time                      | Default 18:00 to 20:00.                                                                                                                   |
-| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2. |
-| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                   |
-| Track timetable changes           | On/off switch (see section 9.3).                                                                                                          |
+| Setting                           | Details                                                                                                                                                                           |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session time                      | Default 18:00 to 20:00.                                                                                                                                                           |
+| Weekend timetables                | Yes/no setting, defaulting to **No**. When off, Saturday and Sunday are excluded from timetable-related weekday choices and calendar inputs. Holidays may still fall on weekends. |
+| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2.                                         |
+| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                           |
+| Track timetable changes           | On/off switch (see section 9.3).                                                                                                                                                  |
 
 ### 3.8 Display Formatting
 
@@ -330,3 +331,36 @@ Pay rates and instructor details are confidential. During early development, use
 3. Build a small working version with sample data (about 10 instructors, 3 groups, 1 month).
 4. Compare the generated timetable with a month the team has already built by hand.
 5. Plan how it should be presented to users.
+
+---
+
+## 16. Current Implementation
+
+The master-data application is implemented as a static React, TypeScript, Vite and Tailwind CSS website. It currently includes:
+
+- main topics and globally unique sub topics;
+- instructors, roles, rates, teaching capabilities and availability;
+- groups and preferred teaching days;
+- categorized holidays, pre-filled with the official 2026 South African public holidays;
+- configurable month groupings;
+- system settings, including whether weekend timetables are allowed;
+- automatic persistence under the local storage key `master_data`; and
+- validated `master_data.json` download and upload.
+
+Timetable planning and generation are the next implementation phase.
+
+### Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Run the static production checks and build with:
+
+```bash
+npm run typecheck
+npm run build
+```
+
+The GitHub Pages workflow is in `.github/workflows/deploy-pages.yml` and deploys pushes to `main` after a successful production build.

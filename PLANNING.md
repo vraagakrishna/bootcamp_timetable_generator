@@ -185,6 +185,7 @@ The implementation must define whether groupings are recurring every year or con
 ### 6.8 System settings
 
 - Session start and end times.
+- Weekend timetables enabled/disabled, defaulting to disabled. When disabled, timetable-related weekday choices and date inputs exclude Saturday and Sunday; holiday dates remain unrestricted because a holiday may validly fall on a weekend.
 - Minimum and maximum main topics per plan.
 - Required help instructors by weekday.
 - Change tracking enabled/disabled.
@@ -627,6 +628,8 @@ For every generated timetable, manually check the invariants that no session is 
 - Reject a holiday without a category.
 - Confirm referenced master records cannot be deleted and that no archive action exists.
 - Confirm conditional instructor fields and topic/subtopic relationships behave correctly.
+- Toggle weekend timetables off and confirm Saturday/Sunday disappear from instructor and group weekday choices, are disabled in timetable-related calendar inputs, and remain valid in holiday date inputs.
+- Toggle weekend timetables on and confirm Saturday/Sunday become available for timetable-related choices and calendar inputs.
 
 ### 15.3 Persistence and JSON file checks
 

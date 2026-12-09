@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink-950: #10231d;
+  --color-ink-800: #263d35;
+  --color-ink-600: #52675f;
+  --color-ink-400: #8b9a94;
+  --color-leaf-700: #176b4d;
+  --color-leaf-600: #1f815e;
+  --color-leaf-100: #dff4ea;
+  --color-sun-500: #e8a329;
+  --color-paper: #f5f7f2;
+  --font-sans: "Inter", "Avenir Next", "Segoe UI", sans-serif;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: #f5f7f2;
+    color: #10231d;
+    font-family: var(--font-sans);
+    font-size: 16px;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: #1f815e;
+    outline-offset: 2px;
+  }
+}
