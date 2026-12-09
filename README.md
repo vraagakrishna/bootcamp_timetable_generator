@@ -36,12 +36,14 @@ Master data is captured once and changed only when something changes.
 
 - A list of main topics (for example Development).
 - The user can add a new main topic at any time.
+- A main topic name must be unique. Before insertion, the system trims the name, compares it without regard to letter case and checks that no main topic with the same name already exists.
 - **Every main topic must have at least one sub topic.** A main topic cannot be saved without one.
 
 ### 3.2 Sub Topics
 
 - Each sub topic belongs to exactly one main topic (for example Python, Java and SQL under Development).
 - A main topic can be split into **any number** of sub topics.
+- A sub topic name must be unique across the full sub topic list. Before insertion, the system trims the name, compares it without regard to letter case and checks that no sub topic with the same name already exists.
 - The user can add a new sub topic in the master list, **or while building a month's lesson plan** (see 4.2). A sub topic added in a lesson plan is **also added to the master list** under its main topic.
 - Sub topics are shown as **"Main Topic: Sub Topic"** everywhere they appear outside the master list (instructors, lesson plans, timetable, calendars).
 
@@ -55,6 +57,8 @@ Master data is captured once and changed only when something changes.
 | Pay per help session      | Input appears **only when Help session is ticked**.                                                                                           |
 | Sub topics they can teach | Picked from the master sub topics (dropdown, with "add new"), displayed as "Main Topic: Sub Topic". Appears **only when Teaching is ticked**. |
 | Days not available        | Recurring weekdays (for example "every Friday") and/or specific dates or date ranges.                                                         |
+
+An instructor name must be unique. Before insertion, the system trims the name, compares it without regard to letter case and checks that no instructor with the same name already exists.
 
 ### 3.4 Groups (Data Set 1: group master data)
 
@@ -70,7 +74,8 @@ Groups are **never removed automatically**, even after their 7 months are finish
 
 ### 3.5 Holidays
 
-- A master table of holidays. Each entry has a **name**, a **start date** and an **end date**. A single-day holiday has the same start and end date, and a range covers several days.
+- A master table of holidays. Each entry has a **unique name**, a required **category**, a **start date** and an **end date**. A single-day holiday has the same start and end date, and a range covers several days.
+- Before insertion, the system trims the holiday name, compares it without regard to letter case and checks that no holiday with the same name already exists. Every holiday must have a category; it cannot be left empty.
 - The table is **pre-filled** with the South African public holidays. The user can **add, edit or remove** entries, for example when a new or one-off holiday is declared.
 - **Festive Holidays** is one of the entries. **The user chooses its date range** each year.
 - If a holiday falls on a Sunday and the following Monday is also declared a holiday, that Monday is added as its own entry.
@@ -116,10 +121,7 @@ Captured for each month being planned (or grouped month, such as December and Ja
 | Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                                                                                                                                                                                                      |
 | Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                                                                                                                                                                                                      |
 
-**Merged and linked groups.** Groups can share monthly data in two ways:
-
-1. **Chips:** put several group numbers in one record (for example Group 1 and Group 2). They attend one shared teaching session, scheduled once and paid once, with one instructor.
-2. **Same as:** keep a group as a separate record with a **"Same as" dropdown** that copies the monthly data of another group.
+**Merged groups.** Put several group numbers in one record as chips (for example Group 1 and Group 2). They attend one shared teaching session, scheduled once and paid once, with one instructor.
 
 ### 4.2 Lesson Plan (month divided into sub topics)
 
@@ -261,8 +263,23 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A calendar per group and per instructor (see section 8).
 - Total cost for the month against budget.
 - The number of sessions per instructor for the month.
+- An on-demand JSON timetable for one instructor containing that instructor's sessions across all saved planning periods.
 - A list of flagged days, warnings and rule violations.
 - The change history, when tracking is on.
+
+### 10.1 Download, Upload and Browser Storage
+
+- All master data can be downloaded as one valid JSON file. This includes groups, instructors, main topics, sub topics, holidays, month groupings and all other system settings.
+- Master data is stored in the browser under the local storage key **`master_data`**. The downloaded file is named **`master_data.json`**.
+- Each planning period's timetable is stored separately. An ordinary month uses the local storage key **`timetable_YYYY-MM`** and downloads as **`timetable_YYYY-MM.json`**.
+- A grouped planning period is still one timetable. Its key and file name include all member months using the canonical period convention, for example **`timetable_2026-12_2027-01`** and **`timetable_2026-12_2027-01.json`**.
+- The timetable JSON contains the month's planning inputs, generated sessions, flags, warnings, publication state and all audit entries for that timetable.
+- A timetable can be downloaded at any stage, including when it is still invalid or has unresolved flags. Its status and validation issues remain in the JSON.
+- A downloaded master-data or timetable JSON file can be uploaded to populate its corresponding browser data. Every uploaded file is validated before it replaces the matching local data.
+- A timetable depends on the referenced master data. Whenever a timetable is downloaded or uploaded, the application reminds the user to also download or upload **`master_data.json`** so the timetable can be restored and used correctly.
+- The user can select one instructor and download that instructor's timetable across **all saved months** as a valid JSON file. It is created on demand from the saved timetable data and is not stored under another local storage key.
+- The instructor file name uses the instructor's name with spaces replaced by underscores, followed by **`_timetable.json`**. For example, Jane Doe downloads as **`Jane_Doe_timetable.json`**.
+- The instructor timetable is a derived, read-only export for sharing or reference. It is not uploaded to restore master data or monthly timetable data.
 
 ---
 
