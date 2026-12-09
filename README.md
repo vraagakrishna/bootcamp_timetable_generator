@@ -107,14 +107,14 @@ Topic names are shown consistently on every screen and in the final timetable:
 
 Captured for each month being planned (or grouped month, such as December and January). This is what the timetable is generated from.
 
-| Field           | Details                                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Month           | The month being planned. The timetable covers **this month only**.                                                                      |
-| Groups          | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data. |
-| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.  |
-| Teaching days   | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1.  |
-| Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                         |
-| Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                         |
+| Field           | Details                                                                                                                                                                                                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Month           | **Chosen by the user.** Any past or future month can be selected, allowing advance planning and back-testing of previous months. The timetable covers only the selected month. If it belongs to a configured month grouping, selecting any month in that grouping opens and plans the **whole grouped period once**. |
+| Groups          | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data.                                                                                                                                                                              |
+| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.                                                                                                                                                                               |
+| Teaching days   | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1.                                                                                                                                                                               |
+| Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                                                                                                                                                                                                      |
+| Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                                                                                                                                                                                                      |
 
 **Merged and linked groups.** Groups can share monthly data in two ways:
 
