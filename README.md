@@ -12,17 +12,17 @@ This document describes the problem and the solution only. It does not choose a 
 
 ## 2. Core Concepts
 
-| Term | Meaning |
-|------|---------|
-| **Instructor** | A person who teaches, runs help sessions, or both. |
-| **Group** | A cohort of students. Each group stays for 7 months. A new group does not have to start every month. |
-| **Merged groups** | Two or more groups that attend the same teaching sessions together. |
-| **Main Topic** | The subject area, for example Development. A month has one or more main topics. A main topic is never taught on its own. It is always divided into sub topics. |
-| **Sub Topic** | A specific subject within a main topic, for example Python, Java or SQL. The lesson plan is built from sub topics. |
-| **Sub Topic part** | The block of lessons in a month that covers one sub topic. One instructor is in charge of the whole part. |
-| **Teaching session** | A class for a group on one of its teaching days. It has one instructor. |
-| **Help session** | A support session where students get help with errors and issues. Shared by all groups. |
-| **Holiday** | A date or date range on which no sessions take place (public holidays and the festive break). |
+| Term                 | Meaning                                                                                                                                                        |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Instructor**       | A person who teaches, runs help sessions, or both.                                                                                                             |
+| **Group**            | A cohort of students. Each group stays for 7 months. A new group does not have to start every month.                                                           |
+| **Merged groups**    | Two or more groups that attend the same teaching sessions together.                                                                                            |
+| **Main Topic**       | The subject area, for example Development. A month has one or more main topics. A main topic is never taught on its own. It is always divided into sub topics. |
+| **Sub Topic**        | A specific subject within a main topic, for example Python, Java or SQL. The lesson plan is built from sub topics.                                             |
+| **Sub Topic part**   | The block of lessons in a month that covers one sub topic. One instructor is in charge of the whole part.                                                      |
+| **Teaching session** | A class for a group on one of its teaching days. It has one instructor.                                                                                        |
+| **Help session**     | A support session where students get help with errors and issues. Shared by all groups.                                                                        |
+| **Holiday**          | A date or date range on which no sessions take place (public holidays and the festive break).                                                                  |
 
 Every session, teaching or help, runs **18:00 to 20:00 (2 hours)** and is **paid per session**.
 
@@ -33,11 +33,13 @@ Every session, teaching or help, runs **18:00 to 20:00 (2 hours)** and is **paid
 Master data is captured once and changed only when something changes.
 
 ### 3.1 Main Topics
+
 - A list of main topics (for example Development).
 - The user can add a new main topic at any time.
 - **Every main topic must have at least one sub topic.** A main topic cannot be saved without one.
 
 ### 3.2 Sub Topics
+
 - Each sub topic belongs to exactly one main topic (for example Python, Java and SQL under Development).
 - A main topic can be split into **any number** of sub topics.
 - The user can add a new sub topic in the master list, **or while building a month's lesson plan** (see 4.2). A sub topic added in a lesson plan is **also added to the master list** under its main topic.
@@ -45,27 +47,29 @@ Master data is captured once and changed only when something changes.
 
 ### 3.3 Instructors
 
-| Field | Details |
-|-------|---------|
-| Name | Free text. |
-| Role | Checkboxes, any combination: **Teaching**, **Help session**. At least one must be ticked. |
-| Pay per teaching session | Input appears **only when Teaching is ticked**. |
-| Pay per help session | Input appears **only when Help session is ticked**. |
+| Field                     | Details                                                                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name                      | Free text.                                                                                                                                    |
+| Role                      | Checkboxes, any combination: **Teaching**, **Help session**. At least one must be ticked.                                                     |
+| Pay per teaching session  | Input appears **only when Teaching is ticked**.                                                                                               |
+| Pay per help session      | Input appears **only when Help session is ticked**.                                                                                           |
 | Sub topics they can teach | Picked from the master sub topics (dropdown, with "add new"), displayed as "Main Topic: Sub Topic". Appears **only when Teaching is ticked**. |
-| Days not available | Recurring weekdays (for example "every Friday") and/or specific dates or date ranges. |
+| Days not available        | Recurring weekdays (for example "every Friday") and/or specific dates or date ranges.                                                         |
 
 ### 3.4 Groups (Data Set 1: group master data)
+
 Information that does not change from month to month.
 
-| Field | Details |
-|-------|---------|
-| Group number | Identifier for the group. |
-| Start month | The month the group started. **Can be in the past.** |
+| Field                   | Details                                                                                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Group number            | Identifier for the group.                                                                                                                    |
+| Start month             | The month the group started. **Can be in the past.**                                                                                         |
 | Preferred teaching days | A standard pattern (**Monday and Wednesday**, or **Tuesday and Thursday**), or individually chosen weekdays. Used as the default each month. |
 
 Groups are **never removed automatically**, even after their 7 months are finished. The user can delete a group manually.
 
 ### 3.5 Holidays
+
 - A master table of holidays. Each entry has a **name**, a **start date** and an **end date**. A single-day holiday has the same start and end date, and a range covers several days.
 - The table is **pre-filled** with the South African public holidays. The user can **add, edit or remove** entries, for example when a new or one-off holiday is declared.
 - **Festive Holidays** is one of the entries. **The user chooses its date range** each year.
@@ -73,6 +77,7 @@ Groups are **never removed automatically**, even after their 7 months are finish
 - **No sessions happen on a holiday.** All holidays, including the festive break, are handled by the same flagging logic (see section 7). There is no separate flow for December and January.
 
 ### 3.6 Month Groupings
+
 - A configurable list of months that **count together as one month**.
 - **December and January together count as one month** by default.
 - This is configurable in master data, so the user can change it or add other groupings.
@@ -80,15 +85,17 @@ Groups are **never removed automatically**, even after their 7 months are finish
 
 ### 3.7 System Settings
 
-| Setting | Details |
-|---------|---------|
-| Session time | Default 18:00 to 20:00. |
-| Main topics per month | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2. |
-| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed. |
-| Track timetable changes | On/off switch (see section 9.3). |
+| Setting                           | Details                                                                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Session time                      | Default 18:00 to 20:00.                                                                                                                   |
+| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2. |
+| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                   |
+| Track timetable changes           | On/off switch (see section 9.3).                                                                                                          |
 
 ### 3.8 Display Formatting
+
 Topic names are shown consistently on every screen and in the final timetable:
+
 - Each word that starts with a lowercase letter has its first letter changed to uppercase. For example, "web development" becomes "Web Development".
 - A word that already starts with an uppercase letter is **left exactly as it is**. For example, "SQL" stays "SQL".
 
@@ -97,18 +104,20 @@ Topic names are shown consistently on every screen and in the final timetable:
 ## 4. Monthly Data
 
 ### 4.1 Group Monthly Details (Data Set 2)
+
 Captured for each month being planned (or grouped month, such as December and January). This is what the timetable is generated from.
 
-| Field | Details |
-|-------|---------|
-| Month | The month being planned. The timetable covers **this month only**. |
-| Groups | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data. |
-| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data. |
-| Teaching days | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1. |
-| Main topic(s) | One or more main topics for the month, within the limit in the system settings. |
-| Lesson plan | The month divided into sub topics, in teaching order (see 4.2). |
+| Field           | Details                                                                                                                                 |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Month           | The month being planned. The timetable covers **this month only**.                                                                      |
+| Groups          | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data. |
+| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.  |
+| Teaching days   | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1.  |
+| Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                         |
+| Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                         |
 
 **Merged and linked groups.** Groups can share monthly data in two ways:
+
 1. **Chips:** put several group numbers in one record (for example Group 1 and Group 2). They attend one shared teaching session, scheduled once and paid once, with one instructor.
 2. **Same as:** keep a group as a separate record with a **"Same as" dropdown** that copies the monthly data of another group.
 
@@ -128,6 +137,7 @@ The order of the steps matters:
 6. For each part, the user can **optionally assign an instructor**. If left empty, the system suggests one from the instructors who can teach that sub topic.
 
 Rules:
+
 - The split must add up to the number of lessons in the month. The system shows how many lessons are still unassigned.
 - The sub topics are in teaching order, chosen by the user. Month 2 is not forced to use the second topic captured.
 - Different groups can be taught different sub topics under the same main topic in the same month.
@@ -136,9 +146,9 @@ Rules:
 
 ### 4.3 Monthly Budget
 
-| Field | Details |
-|-------|---------|
-| Month | The month being planned (or grouped month). |
+| Field  | Details                                           |
+| ------ | ------------------------------------------------- |
+| Month  | The month being planned (or grouped month).       |
 | Budget | The maximum total instructor cost for that month. |
 
 ---
@@ -146,10 +156,12 @@ Rules:
 ## 5. Session Pattern
 
 ### 5.1 Teaching sessions
+
 - Each group has a teaching session on each of its teaching days for that month.
 - Each teaching session has **one instructor**: the instructor in charge of that sub topic part, unless a one-session replacement is recorded (see 9.2).
 
 ### 5.2 Help sessions
+
 - A help session takes place on **the day after each teaching day**. For example, a class on Monday means a help session on Tuesday.
 - **Fridays have no teaching.** There is a help session every Friday for all groups.
 - **Help sessions are shared by all groups.** Each help session is one session for every group, including Fridays. It is scheduled once and paid once.
@@ -159,10 +171,10 @@ Rules:
 
 ### 5.3 Example weekly patterns
 
-| Group pattern | Teaching | Help sessions |
-|---------------|----------|---------------|
+| Group pattern        | Teaching | Help sessions |
+| -------------------- | -------- | ------------- |
 | Monday and Wednesday | Mon, Wed | Tue, Thu, Fri |
-| Tuesday and Thursday | Tue, Thu | Wed, Fri |
+| Tuesday and Thursday | Tue, Thu | Wed, Fri      |
 
 ---
 
@@ -189,6 +201,7 @@ Rules:
 1. The cheapest valid timetable is preferred when several are equally good.
 
 ### 6.3 When no valid timetable exists
+
 The application must not silently produce a broken timetable. It reports what prevented a solution, for example "No instructor can teach Development: SQL on Tuesday 12 May", "Friday help session has only 2 of 3 instructors available" or "Budget is R2,300 short", so the team can fix the inputs and try again.
 
 ---
@@ -223,9 +236,11 @@ A legend explains each colour. Calendars can be shown for the whole month (both 
 ## 9. Changes, Substitutions and Tracking
 
 ### 9.1 Instructor becomes unavailable
+
 If an instructor in charge of a sub topic part is not available on a session day, that session is flagged and the timetable can be changed by assigning someone else for that session.
 
 ### 9.2 Replacing an instructor
+
 - An instructor stays in charge of the **whole sub topic part**. They are only replaced when they have an issue.
 - A replacement applies to **one session at a time**. The replacement instructor takes **only that session**. The original instructor stays in charge of all the other sessions in the part.
 - This can happen for **any session**, including on the day itself.
@@ -233,6 +248,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 - The cost for that session is calculated at the **replacement's own rate**.
 
 ### 9.3 Changes after publishing
+
 - A published timetable **can be changed**.
 - When the "Track timetable changes" setting is **on**, each change is recorded (who changed what, and when).
 - The setting is **configurable**. When it is **off**, only the **final updated timetable** is shown. No record of the changes is kept.
@@ -297,4 +313,3 @@ Pay rates and instructor details are confidential. During early development, use
 3. Build a small working version with sample data (about 10 instructors, 3 groups, 1 month).
 4. Compare the generated timetable with a month the team has already built by hand.
 5. Plan how it should be presented to users.
-6. 
