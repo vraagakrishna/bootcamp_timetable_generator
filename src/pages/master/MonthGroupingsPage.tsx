@@ -13,7 +13,12 @@ import {
 import { isReferencedByTimetables } from "../../data/storage";
 import { createId, displayName, normalizeName } from "../../lib/utils";
 import type { MonthGrouping } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  canReplaceForm,
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
 
 const months = [
   "January",
@@ -36,6 +41,8 @@ const emptyForm = () => ({
   months: [] as number[],
 });
 
+type MonthGroupingErrors = Partial<Record<"name" | "months", string>>;
+
 export function MonthGroupingsPage({
   data,
   updateData,
@@ -44,39 +51,47 @@ export function MonthGroupingsPage({
 }: MasterPageProps) {
   const [form, setForm] = useState(emptyForm);
   const [baseline, setBaseline] = useState(emptyForm);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<MonthGroupingErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
 
-  useUnsavedChanges(
-    JSON.stringify(form) !== JSON.stringify(baseline),
-    setUnsavedChanges,
-  );
+  const formHasUnsavedChanges =
+    JSON.stringify(form) !== JSON.stringify(baseline);
+  useUnsavedChanges(formHasUnsavedChanges, setUnsavedChanges);
 
   const reset = () => {
     const empty = emptyForm();
     setForm(empty);
     setBaseline(empty);
-    setError("");
+    setErrors({});
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!normalizeName(form.name)) return setError("Enter a grouping name.");
-    if (
+    const nextErrors: MonthGroupingErrors = {};
+    if (!normalizeName(form.name)) {
+      nextErrors.name = "Enter a grouping name.";
+    } else if (
       data.monthGroupings.some(
         (item) =>
           item.id !== form.id &&
           normalizeName(item.name) === normalizeName(form.name),
       )
-    )
-      return setError("A month grouping with this name already exists.");
+    ) {
+      nextErrors.name = "A month grouping with this name already exists.";
+    }
     if (form.months.length < 2)
-      return setError("Select at least two months in their programme order.");
+      nextErrors.months =
+        "Select at least two months in their programme order.";
     const usedElsewhere = data.monthGroupings
       .filter((item) => item.id !== form.id)
       .flatMap((item) => item.months);
     if (form.months.some((month) => usedElsewhere.includes(month)))
-      return setError("A month cannot belong to more than one grouping.");
+      nextErrors.months = "A month cannot belong to more than one grouping.";
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalidField(formRef);
+      return;
+    }
 
     const grouping: MonthGrouping = {
       id: form.id ?? createId("month_grouping"),
@@ -130,8 +145,9 @@ export function MonthGroupingsPage({
             onSubmit={submit}
             className="mt-5 scroll-mt-24 space-y-5"
           >
-            <Field label="Grouping name" error={error || undefined}>
+            <Field label="Grouping name" error={errors.name}>
               <Input
+                aria-invalid={Boolean(errors.name)}
                 value={form.name}
                 onChange={(event) =>
                   setForm({ ...form, name: event.target.value })
@@ -142,8 +158,14 @@ export function MonthGroupingsPage({
             <Field
               label="Months in programme order"
               hint="Select in order. Selecting again removes a month."
+              error={errors.months}
             >
-              <div className="flex flex-wrap gap-2">
+              <div
+                role="group"
+                tabIndex={errors.months ? -1 : undefined}
+                aria-invalid={Boolean(errors.months)}
+                className="flex flex-wrap gap-2"
+              >
                 {months.map((month, index) => (
                   <ToggleChip
                     key={month}
@@ -209,6 +231,7 @@ export function MonthGroupingsPage({
                     variant="ghost"
                     aria-label={`Edit ${grouping.name}`}
                     onClick={() => {
+                      if (!canReplaceForm(formHasUnsavedChanges)) return;
                       const editable = {
                         id: grouping.id,
                         name: grouping.name,
@@ -216,7 +239,7 @@ export function MonthGroupingsPage({
                       };
                       setForm(editable);
                       setBaseline(editable);
-                      setError("");
+                      setErrors({});
                       formRef.current?.scrollIntoView({
                         behavior: "smooth",
                         block: "start",

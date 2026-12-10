@@ -22,6 +22,7 @@ interface DatePickerProps {
   value: string;
   onChange: (value: string) => void;
   ariaLabel: string;
+  ariaInvalid?: boolean;
   disableWeekends?: boolean;
   min?: string;
 }
@@ -36,6 +37,7 @@ export function DatePicker({
   value,
   onChange,
   ariaLabel,
+  ariaInvalid = false,
   disableWeekends = false,
   min,
 }: DatePickerProps) {
@@ -78,8 +80,11 @@ export function DatePicker({
         type="button"
         aria-label={ariaLabel}
         aria-expanded={open}
+        aria-invalid={ariaInvalid}
         onClick={() => setOpen(!open)}
-        className="flex min-h-11 w-full items-center justify-between rounded-xl border border-ink-950/15 bg-white px-3.5 text-left text-ink-950 shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100"
+        className={`flex min-h-11 w-full items-center justify-between rounded-xl border bg-white px-3.5 text-left text-ink-950 shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 ${
+          ariaInvalid ? "border-red-400" : "border-ink-950/15"
+        }`}
       >
         <span className={selected ? "text-ink-950" : "text-ink-400"}>
           {selected ? format(selected, "dd MMM yyyy") : "Select date"}

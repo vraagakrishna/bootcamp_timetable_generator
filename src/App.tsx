@@ -117,6 +117,10 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [section]);
+
   const notify = (message: string, tone: "success" | "error" = "success") => {
     setToast({ message, tone });
   };

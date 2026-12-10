@@ -20,7 +20,12 @@ import {
   type Holiday,
   type HolidayCategory,
 } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  canReplaceForm,
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
 
 const emptyForm = () => ({
   id: null as string | null,
@@ -30,6 +35,10 @@ const emptyForm = () => ({
   endDate: "",
 });
 
+type HolidayErrors = Partial<
+  Record<"name" | "category" | "startDate" | "endDate", string>
+>;
+
 export function HolidaysPage({
   data,
   updateData,
@@ -38,42 +47,51 @@ export function HolidaysPage({
 }: MasterPageProps) {
   const [form, setForm] = useState(emptyForm);
   const [baseline, setBaseline] = useState(emptyForm);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<HolidayErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
 
-  useUnsavedChanges(
-    JSON.stringify(form) !== JSON.stringify(baseline),
-    setUnsavedChanges,
-  );
+  const formHasUnsavedChanges =
+    JSON.stringify(form) !== JSON.stringify(baseline);
+  useUnsavedChanges(formHasUnsavedChanges, setUnsavedChanges);
 
   const reset = () => {
     const empty = emptyForm();
     setForm(empty);
     setBaseline(empty);
-    setError("");
+    setErrors({});
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!normalizeName(form.name)) return setError("Enter a holiday name.");
-    if (
+    const nextErrors: HolidayErrors = {};
+    if (!normalizeName(form.name)) {
+      nextErrors.name = "Enter a holiday name.";
+    } else if (
       data.holidays.some(
         (holiday) =>
           holiday.id !== form.id &&
           normalizeName(holiday.name) === normalizeName(form.name),
       )
-    )
-      return setError("A holiday with this name already exists.");
-    if (!form.category) return setError("Choose a holiday category.");
-    if (!form.startDate || !form.endDate)
-      return setError("Choose a start and end date.");
-    if (form.endDate < form.startDate)
-      return setError("End date must be on or after the start date.");
+    ) {
+      nextErrors.name = "A holiday with this name already exists.";
+    }
+    if (!form.category) nextErrors.category = "Choose a holiday category.";
+    if (!form.startDate) nextErrors.startDate = "Choose a start date.";
+    if (!form.endDate) {
+      nextErrors.endDate = "Choose an end date.";
+    } else if (form.startDate && form.endDate < form.startDate) {
+      nextErrors.endDate = "End date must be on or after the start date.";
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalidField(formRef);
+      return;
+    }
 
     const holiday: Holiday = {
       id: form.id ?? createId("holiday"),
       name: displayName(form.name),
-      category: form.category,
+      category: form.category as HolidayCategory,
       startDate: form.startDate,
       endDate: form.endDate,
     };
@@ -88,6 +106,7 @@ export function HolidaysPage({
   };
 
   const edit = (holiday: Holiday) => {
+    if (!canReplaceForm(formHasUnsavedChanges)) return;
     const editable = {
       id: holiday.id,
       name: holiday.name,
@@ -97,7 +116,7 @@ export function HolidaysPage({
     };
     setForm(editable);
     setBaseline(editable);
-    setError("");
+    setErrors({});
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -139,10 +158,11 @@ export function HolidaysPage({
         <form
           ref={formRef}
           onSubmit={submit}
-          className="mt-5 grid scroll-mt-24 gap-4 md:grid-cols-2 xl:grid-cols-[minmax(240px,1.4fr)_minmax(220px,1fr)_minmax(170px,1fr)_minmax(170px,1fr)_auto] xl:items-end"
+          className="mt-5 grid scroll-mt-24 gap-4 md:grid-cols-2 2xl:grid-cols-[minmax(220px,1.4fr)_minmax(200px,1fr)_minmax(165px,1fr)_minmax(165px,1fr)_auto] 2xl:items-end"
         >
-          <Field label="Holiday name" error={error || undefined}>
+          <Field label="Holiday name" error={errors.name}>
             <Input
+              aria-invalid={Boolean(errors.name)}
               value={form.name}
               onChange={(event) =>
                 setForm({ ...form, name: event.target.value })
@@ -150,8 +170,9 @@ export function HolidaysPage({
               placeholder="e.g. Festive Holidays 2026"
             />
           </Field>
-          <Field label="Category">
+          <Field label="Category" error={errors.category}>
             <Select
+              aria-invalid={Boolean(errors.category)}
               value={form.category}
               onChange={(event) =>
                 setForm({
@@ -166,8 +187,9 @@ export function HolidaysPage({
               ))}
             </Select>
           </Field>
-          <Field label="Start date">
+          <Field label="Start date" error={errors.startDate}>
             <Input
+              aria-invalid={Boolean(errors.startDate)}
               type="date"
               value={form.startDate}
               onChange={(event) =>
@@ -179,8 +201,9 @@ export function HolidaysPage({
               }
             />
           </Field>
-          <Field label="End date">
+          <Field label="End date" error={errors.endDate}>
             <Input
+              aria-invalid={Boolean(errors.endDate)}
               type="date"
               min={form.startDate}
               value={form.endDate}
@@ -189,7 +212,7 @@ export function HolidaysPage({
               }
             />
           </Field>
-          <div className="flex gap-2">
+          <div className="flex justify-end gap-2 md:col-span-2 2xl:col-span-1 2xl:justify-start">
             <Button type="submit">{form.id ? "Save" : "Add holiday"}</Button>
             {form.id && (
               <Button variant="secondary" onClick={reset}>

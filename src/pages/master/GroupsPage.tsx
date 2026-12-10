@@ -7,13 +7,18 @@ import {
   Field,
   Input,
   PageHeader,
-  Select,
   ToggleChip,
 } from "../../components/ui";
+import { MonthPicker } from "../../components/MonthPicker";
 import { isReferencedByTimetables } from "../../data/storage";
 import { createId, formatMonth, normalizeName } from "../../lib/utils";
 import type { Group, Weekday } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  canReplaceForm,
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
 
 const weekdayTeachingDays: Weekday[] = [
   "Monday",
@@ -22,28 +27,18 @@ const weekdayTeachingDays: Weekday[] = [
   "Thursday",
 ];
 const weekendTeachingDays: Weekday[] = ["Saturday", "Sunday"];
-const monthOptions = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
-
 const emptyForm = () => ({
   id: null as string | null,
   number: "",
-  startMonthNumber: "",
-  startYear: "",
+  startMonth: "",
   days: ["Monday", "Wednesday"] as Weekday[],
 });
+
+interface GroupErrors {
+  number?: string;
+  startMonth?: string[];
+  days?: string;
+}
 
 export function GroupsPage({
   data,
@@ -53,46 +48,50 @@ export function GroupsPage({
 }: MasterPageProps) {
   const [form, setForm] = useState(emptyForm);
   const [baseline, setBaseline] = useState(emptyForm);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<GroupErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
   const weekendTimetablesEnabled =
     data.settings.weekendTimetablesEnabled === true;
 
-  useUnsavedChanges(
-    JSON.stringify(form) !== JSON.stringify(baseline),
-    setUnsavedChanges,
-  );
+  const formHasUnsavedChanges =
+    JSON.stringify(form) !== JSON.stringify(baseline);
+  useUnsavedChanges(formHasUnsavedChanges, setUnsavedChanges);
 
   const reset = () => {
     const empty = emptyForm();
     setForm(empty);
     setBaseline(empty);
-    setError("");
+    setErrors({});
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!normalizeName(form.number))
-      return setError("Enter a group number or identifier.");
-    if (
+    const nextErrors: GroupErrors = {};
+    if (!normalizeName(form.number)) {
+      nextErrors.number = "Enter a group number or identifier.";
+    } else if (
       data.groups.some(
         (group) =>
           group.id !== form.id &&
           normalizeName(group.number) === normalizeName(form.number),
       )
-    )
-      return setError("A group with this identifier already exists.");
-    if (!form.startMonthNumber)
-      return setError("Choose the group start month.");
-    if (!/^\d{4}$/.test(form.startYear))
-      return setError("Enter a four-digit start year.");
+    ) {
+      nextErrors.number = "A group with this identifier already exists.";
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(form.startMonth))
+      nextErrors.startMonth = ["Choose the group start month and year."];
     if (form.days.length === 0)
-      return setError("Choose at least one preferred teaching day.");
+      nextErrors.days = "Choose at least one preferred teaching day.";
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalidField(formRef);
+      return;
+    }
 
     const group: Group = {
       id: form.id ?? createId("group"),
       number: form.number.trim(),
-      startMonth: `${form.startYear}-${form.startMonthNumber}`,
+      startMonth: form.startMonth,
       preferredTeachingDays: form.days,
     };
     updateData((draft) => {
@@ -105,16 +104,16 @@ export function GroupsPage({
   };
 
   const edit = (group: Group) => {
+    if (!canReplaceForm(formHasUnsavedChanges)) return;
     const editable = {
       id: group.id,
       number: group.number,
-      startMonthNumber: group.startMonth.slice(5, 7),
-      startYear: group.startMonth.slice(0, 4),
+      startMonth: group.startMonth,
       days: group.preferredTeachingDays,
     };
     setForm(editable);
     setBaseline(editable);
-    setError("");
+    setErrors({});
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -154,8 +153,9 @@ export function GroupsPage({
           className="mt-5 scroll-mt-24 space-y-5"
         >
           <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Group number" error={error || undefined}>
+            <Field label="Group number" error={errors.number}>
               <Input
+                aria-invalid={Boolean(errors.number)}
                 value={form.number}
                 onChange={(event) =>
                   setForm({ ...form, number: event.target.value })
@@ -163,49 +163,30 @@ export function GroupsPage({
                 placeholder="e.g. Group 5"
               />
             </Field>
-            <Field label="Start month">
-              <div className="grid grid-cols-[1.35fr_1fr] gap-2">
-                <Select
-                  aria-label="Start month"
-                  value={form.startMonthNumber}
-                  onChange={(event) =>
-                    setForm({ ...form, startMonthNumber: event.target.value })
-                  }
-                >
-                  <option value="">Month</option>
-                  {monthOptions.map((month, index) => (
-                    <option
-                      key={month}
-                      value={String(index + 1).padStart(2, "0")}
-                    >
-                      {month}
-                    </option>
-                  ))}
-                </Select>
-                <Input
-                  aria-label="Start year"
-                  type="number"
-                  inputMode="numeric"
-                  min="2000"
-                  max="2100"
-                  placeholder="Year"
-                  value={form.startYear}
-                  onChange={(event) =>
-                    setForm({ ...form, startYear: event.target.value })
-                  }
-                />
-              </div>
+            <Field label="Start month" error={errors.startMonth}>
+              <MonthPicker
+                ariaLabel="Start month and year"
+                value={form.startMonth}
+                onChange={(startMonth) => setForm({ ...form, startMonth })}
+                ariaInvalid={Boolean(errors.startMonth)}
+              />
             </Field>
           </div>
           <Field
             label="Preferred teaching days"
+            error={errors.days}
             hint={
               weekendTimetablesEnabled
                 ? "Friday is reserved for help sessions."
                 : "Friday is reserved for help sessions; weekend timetables are off."
             }
           >
-            <div className="flex flex-wrap gap-2 rounded-xl border border-ink-950/10 bg-paper p-3">
+            <div
+              role="group"
+              tabIndex={errors.days ? -1 : undefined}
+              aria-invalid={Boolean(errors.days)}
+              className="flex flex-wrap gap-2 rounded-xl border border-ink-950/10 bg-paper p-3"
+            >
               {weekdayTeachingDays.map((day) => (
                 <ToggleChip
                   key={day}

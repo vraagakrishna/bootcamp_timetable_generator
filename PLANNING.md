@@ -154,7 +154,7 @@ Role-dependent fields must be rejected or cleared consistently when a role is re
 ### 6.5 Group
 
 - ID and displayed group number/label.
-- Start month.
+- Start month and year, captured with one month-picker control and stored as `YYYY-MM`.
 - Preferred teaching weekdays.
 
 Groups are not automatically removed after seven programme months. Programme-month calculation is derived for the selected period using month-grouping rules.
@@ -184,7 +184,7 @@ The implementation must define whether groupings are recurring every year or con
 
 ### 6.8 System settings
 
-- Session start and end times.
+- Required session start and end times, with the end later than the start, displayed in the Africa/Johannesburg (UTC+02:00) timezone.
 - Weekend timetables enabled/disabled, defaulting to disabled. When disabled, timetable-related weekday choices and date inputs exclude Saturday and Sunday; holiday dates remain unrestricted because a holiday may validly fall on a weekend.
 - Minimum and maximum main topics per plan.
 - Required help instructors by weekday.

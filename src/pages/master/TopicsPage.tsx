@@ -7,15 +7,26 @@ import {
   Card,
   EmptyState,
   Field,
+  FieldError,
   Input,
   PageHeader,
 } from "../../components/ui";
 import type { MainTopic } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  canReplaceForm,
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
 
 interface SubTopicFormValue {
   id: string | null;
   name: string;
+}
+
+interface TopicErrors {
+  topicName?: string;
+  subTopics?: string[];
 }
 
 const emptySubTopic = (): SubTopicFormValue => ({ id: null, name: "" });
@@ -38,13 +49,12 @@ export function TopicsPage({
       subTopics: [emptySubTopic()],
     }),
   );
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<TopicErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
 
-  useUnsavedChanges(
-    JSON.stringify({ topicId, topicName, subTopics }) !== baseline,
-    setUnsavedChanges,
-  );
+  const formHasUnsavedChanges =
+    JSON.stringify({ topicId, topicName, subTopics }) !== baseline;
+  useUnsavedChanges(formHasUnsavedChanges, setUnsavedChanges);
 
   const resetForm = () => {
     const emptySubTopics = [emptySubTopic()];
@@ -58,30 +68,31 @@ export function TopicsPage({
         subTopics: emptySubTopics,
       }),
     );
-    setError("");
+    setErrors({});
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    setError("");
-
+    const nextErrors: TopicErrors = {};
     const normalizedTopicName = normalizeName(topicName);
-    if (!normalizedTopicName) return setError("Enter a main topic name.");
-    if (
+    if (!normalizedTopicName) {
+      nextErrors.topicName = "Enter a main topic name.";
+    } else if (
       data.mainTopics.some(
         (topic) =>
           topic.id !== topicId &&
           normalizeName(topic.name) === normalizedTopicName,
       )
     ) {
-      return setError("A main topic with this name already exists.");
+      nextErrors.topicName = "A main topic with this name already exists.";
     }
 
+    const subTopicErrors: string[] = [];
     if (
       subTopics.length === 0 ||
       subTopics.some((item) => !normalizeName(item.name))
     ) {
-      return setError("Enter a name for every sub topic.");
+      subTopicErrors.push("Enter a name for every sub topic.");
     }
 
     const normalizedSubTopicNames = subTopics.map((item) =>
@@ -90,7 +101,7 @@ export function TopicsPage({
     if (
       new Set(normalizedSubTopicNames).size !== normalizedSubTopicNames.length
     ) {
-      return setError("Sub topic names must be unique.");
+      subTopicErrors.push("Sub topic names must be unique.");
     }
 
     const currentTopicSubTopicIds = new Set(
@@ -109,7 +120,7 @@ export function TopicsPage({
         ),
       )
     ) {
-      return setError("A sub topic with this name already exists.");
+      subTopicErrors.push("A sub topic with this name already exists.");
     }
 
     const removedSubTopicIds = [...currentTopicSubTopicIds].filter(
@@ -122,9 +133,15 @@ export function TopicsPage({
         ) || isReferencedByTimetables(id),
     );
     if (removedSubTopicIsReferenced) {
-      return setError(
+      subTopicErrors.push(
         "A removed sub topic is referenced and must remain on this topic.",
       );
+    }
+    if (subTopicErrors.length > 0) nextErrors.subTopics = subTopicErrors;
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalidField(formRef);
+      return;
     }
 
     const topic: MainTopic = {
@@ -148,6 +165,7 @@ export function TopicsPage({
   };
 
   const edit = (topic: MainTopic) => {
+    if (!canReplaceForm(formHasUnsavedChanges)) return;
     const editableSubTopics = topic.subTopics.map((subTopic) => ({
       id: subTopic.id,
       name: subTopic.name,
@@ -162,13 +180,18 @@ export function TopicsPage({
         subTopics: editableSubTopics,
       }),
     );
-    setError("");
+    setErrors({});
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
   const removeSubTopicField = (index: number) => {
     if (subTopics.length === 1) {
-      return setError("A main topic must have at least one sub topic.");
+      setErrors({
+        ...errors,
+        subTopics: ["A main topic must have at least one sub topic."],
+      });
+      focusFirstInvalidField(formRef);
+      return;
     }
     const subTopic = subTopics[index];
     if (
@@ -178,10 +201,25 @@ export function TopicsPage({
       ) ||
         isReferencedByTimetables(subTopic.id))
     ) {
-      return setError("This sub topic is referenced and cannot be removed.");
+      setErrors({
+        ...errors,
+        subTopics: ["This sub topic is referenced and cannot be removed."],
+      });
+      focusFirstInvalidField(formRef);
+      return;
     }
     setSubTopics(subTopics.filter((_, itemIndex) => itemIndex !== index));
-    setError("");
+    setErrors(({ subTopics: _subTopics, ...currentErrors }) => currentErrors);
+  };
+
+  const addSubTopicField = () => {
+    setSubTopics([...subTopics, emptySubTopic()]);
+    window.requestAnimationFrame(() => {
+      const inputs = formRef.current?.querySelectorAll<HTMLInputElement>(
+        "input[data-sub-topic-input]",
+      );
+      inputs?.[inputs.length - 1]?.focus();
+    });
   };
 
   const deleteTopic = (id: string) => {
@@ -236,20 +274,19 @@ export function TopicsPage({
             onSubmit={submit}
             className="mt-5 scroll-mt-24 space-y-5"
           >
-            {error && (
-              <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                {error}
-              </p>
-            )}
-            <Field label="Main topic name">
+            <Field label="Main topic name" error={errors.topicName}>
               <Input
+                aria-invalid={Boolean(errors.topicName)}
                 value={topicName}
                 onChange={(event) => setTopicName(event.target.value)}
                 placeholder="e.g. Development"
               />
             </Field>
 
-            <fieldset>
+            <fieldset
+              tabIndex={errors.subTopics ? -1 : undefined}
+              aria-invalid={Boolean(errors.subTopics)}
+            >
               <div className="mb-2 flex items-center justify-between gap-3">
                 <legend className="text-sm font-semibold text-ink-800">
                   Sub topics
@@ -257,7 +294,7 @@ export function TopicsPage({
                 <Button
                   variant="ghost"
                   className="min-h-9 px-2.5"
-                  onClick={() => setSubTopics([...subTopics, emptySubTopic()])}
+                  onClick={addSubTopicField}
                 >
                   <Plus size={16} /> Add another
                 </Button>
@@ -269,6 +306,7 @@ export function TopicsPage({
                     className="flex gap-2"
                   >
                     <Input
+                      data-sub-topic-input
                       aria-label={`Sub topic ${index + 1}`}
                       value={subTopic.name}
                       onChange={(event) =>
@@ -292,6 +330,7 @@ export function TopicsPage({
                   </div>
                 ))}
               </div>
+              <FieldError messages={errors.subTopics ?? []} />
             </fieldset>
 
             <div className="flex gap-2">

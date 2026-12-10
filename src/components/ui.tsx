@@ -81,7 +81,7 @@ export function Field({
 }: {
   label: string;
   hint?: string;
-  error?: string;
+  error?: string | string[];
   children: ReactNode;
 }) {
   return (
@@ -90,10 +90,8 @@ export function Field({
         {label}
       </span>
       {children}
-      {error ? (
-        <span className="mt-1.5 flex items-center gap-1 text-sm text-red-700">
-          <AlertCircle size={15} /> {error}
-        </span>
+      {error && (Array.isArray(error) ? error.length > 0 : true) ? (
+        <FieldError messages={Array.isArray(error) ? error : [error]} />
       ) : hint ? (
         <span className="mt-1.5 block text-sm leading-5 text-ink-600">
           {hint}
@@ -103,13 +101,26 @@ export function Field({
   );
 }
 
+export function FieldError({ messages }: { messages: string[] }) {
+  if (messages.length === 0) return null;
+  return (
+    <span className="mt-1.5 block space-y-1 text-sm text-red-700">
+      {messages.map((message) => (
+        <span key={message} className="flex items-start gap-1">
+          <AlertCircle className="mt-0.5 shrink-0" size={15} /> {message}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Input({
   className = "",
   ...props
 }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`min-h-11 min-w-0 w-full rounded-xl border border-ink-950/15 bg-white px-3.5 text-ink-950 shadow-sm transition placeholder:text-ink-400 focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 ${className}`}
+      className={`min-h-11 min-w-0 w-full rounded-xl border border-ink-950/15 bg-white px-3.5 text-ink-950 shadow-sm transition placeholder:text-ink-400 focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 aria-[invalid=true]:border-red-400 ${className}`}
       {...props}
     />
   );
@@ -123,7 +134,7 @@ export function Select({
   return (
     <div className="relative min-w-0">
       <select
-        className={`min-h-11 min-w-0 w-full appearance-none rounded-xl border border-ink-950/15 bg-white px-3.5 pr-10 text-ink-950 shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 ${className}`}
+        className={`min-h-11 min-w-0 w-full appearance-none rounded-xl border border-ink-950/15 bg-white px-3.5 pr-10 text-ink-950 shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 aria-[invalid=true]:border-red-400 ${className}`}
         {...props}
       >
         {children}

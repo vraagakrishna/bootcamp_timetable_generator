@@ -26,7 +26,12 @@ import {
   type UnavailableRange,
   type Weekday,
 } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  canReplaceForm,
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
 
 interface InstructorForm {
   id: string | null;
@@ -39,6 +44,13 @@ interface InstructorForm {
   unavailableWeekdays: Weekday[];
   unavailableRanges: UnavailableRange[];
 }
+
+type InstructorErrors = Partial<
+  Record<
+    "name" | "roles" | "teachingRate" | "helpRate" | "subTopics" | "range",
+    string
+  >
+>;
 
 const emptyForm = (): InstructorForm => ({
   id: null,
@@ -66,17 +78,16 @@ export function InstructorsPage({
   }));
   const [rangeStart, setRangeStart] = useState("");
   const [rangeEnd, setRangeEnd] = useState("");
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<InstructorErrors>({});
   const formRef = useRef<HTMLFormElement>(null);
   const weekendTimetablesEnabled = data.settings.weekendTimetablesEnabled;
   const availabilityWeekdays = weekendTimetablesEnabled
     ? WEEKDAYS
     : WEEKDAYS.filter((day) => day !== "Saturday" && day !== "Sunday");
 
-  useUnsavedChanges(
-    JSON.stringify({ form, rangeStart, rangeEnd }) !== JSON.stringify(baseline),
-    setUnsavedChanges,
-  );
+  const formHasUnsavedChanges =
+    JSON.stringify({ form, rangeStart, rangeEnd }) !== JSON.stringify(baseline);
+  useUnsavedChanges(formHasUnsavedChanges, setUnsavedChanges);
 
   const subTopics = data.mainTopics.flatMap((topic) =>
     topic.subTopics.map((subTopic) => ({ ...subTopic, topicName: topic.name })),
@@ -88,34 +99,42 @@ export function InstructorsPage({
     setRangeStart("");
     setRangeEnd("");
     setBaseline({ form: empty, rangeStart: "", rangeEnd: "" });
-    setError("");
+    setErrors({});
   };
 
-  const validate = (): string | null => {
-    if (!normalizeName(form.name)) return "Enter an instructor name.";
-    if (
+  const validate = (): InstructorErrors => {
+    const nextErrors: InstructorErrors = {};
+    if (!normalizeName(form.name)) {
+      nextErrors.name = "Enter an instructor name.";
+    } else if (
       data.instructors.some(
         (item) =>
           item.id !== form.id &&
           normalizeName(item.name) === normalizeName(form.name),
       )
-    )
-      return "An instructor with this name already exists.";
+    ) {
+      nextErrors.name = "An instructor with this name already exists.";
+    }
     if (!form.teaching && !form.help)
-      return "Select at least one instructor role.";
+      nextErrors.roles = "Select at least one instructor role.";
     if (form.teaching && randToCents(form.teachingRate) === null)
-      return "Enter a valid teaching rate.";
+      nextErrors.teachingRate = "Enter a valid teaching rate.";
     if (form.help && randToCents(form.helpRate) === null)
-      return "Enter a valid help-session rate.";
+      nextErrors.helpRate = "Enter a valid help-session rate.";
     if (form.teaching && form.subTopicIds.length === 0)
-      return "Select at least one sub topic this instructor can teach.";
-    return null;
+      nextErrors.subTopics =
+        "Select at least one sub topic this instructor can teach.";
+    return nextErrors;
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const validationError = validate();
-    if (validationError) return setError(validationError);
+    const validationErrors = validate();
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      focusFirstInvalidField(formRef);
+      return;
+    }
 
     const instructor: Instructor = {
       id: form.id ?? createId("instructor"),
@@ -140,6 +159,7 @@ export function InstructorsPage({
   };
 
   const edit = (instructor: Instructor) => {
+    if (!canReplaceForm(formHasUnsavedChanges)) return;
     const editable: InstructorForm = {
       id: instructor.id,
       name: instructor.name,
@@ -155,7 +175,7 @@ export function InstructorsPage({
     setRangeStart("");
     setRangeEnd("");
     setBaseline({ form: editable, rangeStart: "", rangeEnd: "" });
-    setError("");
+    setErrors({});
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -179,17 +199,34 @@ export function InstructorsPage({
       : [...items, value];
 
   const addRange = () => {
-    if (!rangeStart || !rangeEnd)
-      return setError("Choose both dates for the unavailable range.");
-    if (rangeEnd < rangeStart)
-      return setError("Unavailable range must end on or after it starts.");
+    if (!rangeStart || !rangeEnd) {
+      setErrors({
+        ...errors,
+        range: "Choose both dates for the unavailable range.",
+      });
+      focusFirstInvalidField(formRef);
+      return;
+    }
+    if (rangeEnd < rangeStart) {
+      setErrors({
+        ...errors,
+        range: "Unavailable range must end on or after it starts.",
+      });
+      focusFirstInvalidField(formRef);
+      return;
+    }
     if (
       !weekendTimetablesEnabled &&
       (isWeekend(parseISO(rangeStart)) || isWeekend(parseISO(rangeEnd)))
-    )
-      return setError(
-        "Unavailable range dates cannot start or end on a weekend while weekend timetables are off.",
-      );
+    ) {
+      setErrors({
+        ...errors,
+        range:
+          "Unavailable range dates cannot start or end on a weekend while weekend timetables are off.",
+      });
+      focusFirstInvalidField(formRef);
+      return;
+    }
     setForm({
       ...form,
       unavailableRanges: [
@@ -203,7 +240,7 @@ export function InstructorsPage({
     });
     setRangeStart("");
     setRangeEnd("");
-    setError("");
+    setErrors(({ range: _range, ...currentErrors }) => currentErrors);
   };
 
   return (
@@ -233,14 +270,10 @@ export function InstructorsPage({
           onSubmit={submit}
           className="mt-6 scroll-mt-24 space-y-6"
         >
-          {error && (
-            <p className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-              {error}
-            </p>
-          )}
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <Field label="Instructor name">
+            <Field label="Instructor name" error={errors.name}>
               <Input
+                aria-invalid={Boolean(errors.name)}
                 value={form.name}
                 onChange={(event) =>
                   setForm({ ...form, name: event.target.value })
@@ -248,8 +281,17 @@ export function InstructorsPage({
                 placeholder="Full name"
               />
             </Field>
-            <Field label="Roles" hint="At least one role is required.">
-              <div className="flex flex-wrap gap-2 pt-0.5">
+            <Field
+              label="Roles"
+              hint="At least one role is required."
+              error={errors.roles}
+            >
+              <div
+                role="group"
+                tabIndex={errors.roles ? -1 : undefined}
+                aria-invalid={Boolean(errors.roles)}
+                className="flex flex-wrap gap-2 pt-0.5"
+              >
                 <ToggleChip
                   checked={form.teaching}
                   onChange={() =>
@@ -268,8 +310,9 @@ export function InstructorsPage({
             </Field>
             <div className="grid grid-cols-2 gap-3">
               {form.teaching && (
-                <Field label="Teaching rate (R)">
+                <Field label="Teaching rate (R)" error={errors.teachingRate}>
                   <Input
+                    aria-invalid={Boolean(errors.teachingRate)}
                     type="number"
                     min="0"
                     step="0.01"
@@ -281,8 +324,9 @@ export function InstructorsPage({
                 </Field>
               )}
               {form.help && (
-                <Field label="Help rate (R)">
+                <Field label="Help rate (R)" error={errors.helpRate}>
                   <Input
+                    aria-invalid={Boolean(errors.helpRate)}
                     type="number"
                     min="0"
                     step="0.01"
@@ -299,13 +343,19 @@ export function InstructorsPage({
           {form.teaching && (
             <Field
               label="Sub topics they can teach"
+              error={errors.subTopics}
               hint={
                 subTopics.length
                   ? "Select every applicable sub topic."
                   : "Add topics before creating a teaching instructor."
               }
             >
-              <div className="flex flex-wrap gap-2 rounded-xl border border-ink-950/10 bg-paper p-3">
+              <div
+                role="group"
+                tabIndex={errors.subTopics ? -1 : undefined}
+                aria-invalid={Boolean(errors.subTopics)}
+                className="flex flex-wrap gap-2 rounded-xl border border-ink-950/10 bg-paper p-3"
+              >
                 {subTopics.length === 0 ? (
                   <span className="text-sm text-ink-600">
                     No sub topics available.
@@ -355,10 +405,14 @@ export function InstructorsPage({
                 ))}
               </div>
             </Field>
-            <Field label="Specific unavailable date ranges">
+            <Field
+              label="Specific unavailable date ranges"
+              error={errors.range}
+            >
               <div className="flex flex-col gap-2 sm:flex-row">
                 <DatePicker
                   ariaLabel="Unavailable start date"
+                  ariaInvalid={Boolean(errors.range)}
                   value={rangeStart}
                   onChange={setRangeStart}
                   disableWeekends={!weekendTimetablesEnabled}

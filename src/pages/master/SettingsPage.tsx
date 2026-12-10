@@ -1,15 +1,21 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Clock3, SlidersHorizontal } from "lucide-react";
-import {
-  Button,
-  Card,
-  Field,
-  Input,
-  Notice,
-  PageHeader,
-} from "../../components/ui";
+import { Button, Card, Field, Input, PageHeader } from "../../components/ui";
 import { WEEKDAYS, type SystemSettings, type Weekday } from "../../types";
-import { useUnsavedChanges, type MasterPageProps } from "./shared";
+import {
+  focusFirstInvalidField,
+  useUnsavedChanges,
+  type MasterPageProps,
+} from "./shared";
+
+type SettingsErrors = Partial<
+  Record<
+    "sessionStart" | "sessionEnd" | "minMainTopics" | "maxMainTopics",
+    string
+  >
+>;
+
+const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function SettingsPage({
   data,
@@ -19,7 +25,8 @@ export function SettingsPage({
 }: MasterPageProps) {
   const [settings, setSettings] = useState<SystemSettings>(data.settings);
   const [baseline, setBaseline] = useState<SystemSettings>(data.settings);
-  const [error, setError] = useState("");
+  const [errors, setErrors] = useState<SettingsErrors>({});
+  const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     setSettings(data.settings);
@@ -33,19 +40,34 @@ export function SettingsPage({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (settings.sessionEnd <= settings.sessionStart)
-      return setError("Session end time must be later than the start time.");
+    const nextErrors: SettingsErrors = {};
+    const validStart = timePattern.test(settings.sessionStart);
+    const validEnd = timePattern.test(settings.sessionEnd);
+    if (!validStart)
+      nextErrors.sessionStart = "Choose a valid session start time.";
+    if (!validEnd) {
+      nextErrors.sessionEnd = "Choose a valid session end time.";
+    } else if (validStart && settings.sessionEnd <= settings.sessionStart) {
+      nextErrors.sessionEnd =
+        "Session end time must be later than the start time.";
+    }
     if (settings.minMainTopics < 1)
-      return setError("Minimum main topics must be at least 1.");
+      nextErrors.minMainTopics = "Minimum main topics must be at least 1.";
     if (settings.maxMainTopics < settings.minMainTopics)
-      return setError("Maximum main topics must be at least the minimum.");
+      nextErrors.maxMainTopics =
+        "Maximum main topics must be at least the minimum.";
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      focusFirstInvalidField(formRef);
+      return;
+    }
     const savedSettings = settings;
     updateData((draft) => {
       draft.settings = savedSettings;
     });
     setSettings(savedSettings);
     setBaseline(savedSettings);
-    setError("");
+    setErrors({});
     notify("System settings saved.");
   };
 
@@ -69,8 +91,7 @@ export function SettingsPage({
         title="System settings"
         description="Set the timetable rules used for every planning period. Changes affect future generation, not historical snapshots."
       />
-      <form onSubmit={submit} className="space-y-6">
-        {error && <Notice tone="warning">{error}</Notice>}
+      <form ref={formRef} onSubmit={submit} className="space-y-6">
         <Card className="p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="rounded-xl bg-leaf-100 p-2.5 text-leaf-700">
@@ -79,13 +100,14 @@ export function SettingsPage({
             <div>
               <h2 className="text-xl font-semibold">Session time</h2>
               <p className="text-sm text-ink-600">
-                All teaching and help sessions share this time.
+                All teaching and help sessions share this time and timezone.
               </p>
             </div>
           </div>
-          <div className="mt-5 grid max-w-xl gap-4 sm:grid-cols-2">
-            <Field label="Starts">
+          <div className="mt-5 grid max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Starts" error={errors.sessionStart}>
               <Input
+                aria-invalid={Boolean(errors.sessionStart)}
                 type="time"
                 value={settings.sessionStart}
                 onChange={(event) =>
@@ -93,14 +115,20 @@ export function SettingsPage({
                 }
               />
             </Field>
-            <Field label="Ends">
+            <Field label="Ends" error={errors.sessionEnd}>
               <Input
+                aria-invalid={Boolean(errors.sessionEnd)}
                 type="time"
                 value={settings.sessionEnd}
                 onChange={(event) =>
                   setSettings({ ...settings, sessionEnd: event.target.value })
                 }
               />
+            </Field>
+            <Field label="Timezone">
+              <div className="flex min-h-11 items-center rounded-xl border border-ink-950/10 bg-paper px-3.5 text-sm font-medium text-ink-800">
+                Africa/Johannesburg (UTC+02:00)
+              </div>
             </Field>
           </div>
         </Card>
@@ -156,8 +184,9 @@ export function SettingsPage({
           </div>
           <div className="mt-5 grid gap-6 xl:grid-cols-[360px_1fr]">
             <div className="grid grid-cols-2 gap-4">
-              <Field label="Minimum main topics">
+              <Field label="Minimum main topics" error={errors.minMainTopics}>
                 <Input
+                  aria-invalid={Boolean(errors.minMainTopics)}
                   type="number"
                   min="1"
                   value={settings.minMainTopics}
@@ -170,8 +199,9 @@ export function SettingsPage({
                   className="[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 />
               </Field>
-              <Field label="Maximum main topics">
+              <Field label="Maximum main topics" error={errors.maxMainTopics}>
                 <Input
+                  aria-invalid={Boolean(errors.maxMainTopics)}
                   type="number"
                   min="1"
                   value={settings.maxMainTopics}

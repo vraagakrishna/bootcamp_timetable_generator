@@ -67,7 +67,7 @@ Information that does not change from month to month.
 | Field                   | Details                                                                                                                                      |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Group number            | Identifier for the group.                                                                                                                    |
-| Start month             | The month the group started. **Can be in the past.**                                                                                         |
+| Start month             | The month and year the group started, selected with one month picker. **Can be in the past.**                                                |
 | Preferred teaching days | A standard pattern (**Monday and Wednesday**, or **Tuesday and Thursday**), or individually chosen weekdays. Used as the default each month. |
 
 Groups are **never removed automatically**, even after their 7 months are finished. The user can delete a group manually.
@@ -92,7 +92,7 @@ Groups are **never removed automatically**, even after their 7 months are finish
 
 | Setting                           | Details                                                                                                                                                                           |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session time                      | Default 18:00 to 20:00.                                                                                                                                                           |
+| Session time                      | Default 18:00 to 20:00 in the **Africa/Johannesburg (UTC+02:00)** timezone. Start and end are required, and the end must be later than the start.                                 |
 | Weekend timetables                | Yes/no setting, defaulting to **No**. When off, Saturday and Sunday are excluded from timetable-related weekday choices and calendar inputs. Holidays may still fall on weekends. |
 | Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2.                                         |
 | Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                           |

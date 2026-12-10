@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, type RefObject } from "react";
 import type { MasterData } from "../../types";
 
 export interface MasterPageProps {
@@ -22,4 +22,25 @@ export function useUnsavedChanges(
     },
     [setUnsavedChanges],
   );
+}
+
+export function canReplaceForm(hasUnsavedChanges: boolean): boolean {
+  if (!hasUnsavedChanges) return true;
+  window.alert(
+    "This form has unsaved changes. Save or cancel them before editing another record.",
+  );
+  return false;
+}
+
+export function focusFirstInvalidField(
+  formRef: RefObject<HTMLFormElement | null>,
+) {
+  window.requestAnimationFrame(() => {
+    const firstInvalid = formRef.current?.querySelector<HTMLElement>(
+      '[aria-invalid="true"]',
+    );
+    if (!firstInvalid) return;
+    firstInvalid.scrollIntoView({ behavior: "smooth", block: "center" });
+    firstInvalid.focus({ preventScroll: true });
+  });
 }
