@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   CalendarRange,
+  ChevronDown,
   Database,
+  FileJson2,
   GraduationCap,
   LayoutDashboard,
   Menu,
@@ -30,15 +32,35 @@ import { SettingsPage } from "./pages/master/SettingsPage";
 import { TopicsPage } from "./pages/master/TopicsPage";
 import type { MasterData, MasterSection } from "./types";
 
-const navigation = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
+const overviewNavigation = {
+  id: "overview",
+  label: "Overview",
+  icon: LayoutDashboard,
+} as const;
+
+const masterDataNavigation = [
   { id: "topics", label: "Topics", icon: GraduationCap },
   { id: "instructors", label: "Instructors", icon: UserRound },
   { id: "groups", label: "Groups", icon: UsersRound },
   { id: "holidays", label: "Holidays", icon: CalendarDays },
-  { id: "month-groupings", label: "Month groupings", icon: CalendarRange },
-  { id: "settings", label: "System settings", icon: Settings2 },
-  { id: "data", label: "Data files", icon: Database },
+  { id: "month-groupings", label: "Month Groupings", icon: CalendarRange },
+  { id: "settings", label: "System Settings", icon: Settings2 },
+] satisfies Array<{
+  id: MasterSection;
+  label: string;
+  icon: typeof LayoutDashboard;
+}>;
+
+const dataNavigation = {
+  id: "data",
+  label: "Data Files",
+  icon: FileJson2,
+} as const;
+
+const navigation = [
+  overviewNavigation,
+  ...masterDataNavigation,
+  dataNavigation,
 ] satisfies Array<{
   id: MasterSection;
   label: string;
@@ -61,6 +83,9 @@ function App() {
     }
   });
   const [section, setSection] = useState<MasterSection>(readSection);
+  const [masterDataOpen, setMasterDataOpen] = useState(() =>
+    masterDataNavigation.some((item) => item.id === readSection()),
+  );
   const sectionRef = useRef(section);
   const unsavedChangesRef = useRef(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -119,6 +144,12 @@ function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [section]);
+
+  useEffect(() => {
+    if (masterDataNavigation.some((item) => item.id === section)) {
+      setMasterDataOpen(true);
+    }
   }, [section]);
 
   const notify = (message: string, tone: "success" | "error" = "success") => {
@@ -220,21 +251,57 @@ function App() {
           </div>
           <nav
             className="flex-1 space-y-1 overflow-y-auto px-3 py-5"
-            aria-label="Master data"
+            aria-label="Primary navigation"
           >
-            {navigation.map((item) => {
-              const Icon = item.icon;
-              const active = section === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => navigate(item.id)}
-                  className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${active ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
-                >
-                  <Icon size={19} /> {item.label}
-                </button>
-              );
-            })}
+            <button
+              onClick={() => navigate(overviewNavigation.id)}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${section === overviewNavigation.id ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+            >
+              <LayoutDashboard size={19} /> {overviewNavigation.label}
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={masterDataOpen}
+              aria-controls="master-data-navigation"
+              onClick={() => setMasterDataOpen((open) => !open)}
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-white/70 transition hover:bg-white/10 hover:text-white"
+            >
+              <Database size={19} />
+              <span className="flex-1">Master Data</span>
+              <ChevronDown
+                size={17}
+                className={`transition-transform ${masterDataOpen ? "rotate-180" : ""}`}
+              />
+            </button>
+
+            {masterDataOpen && (
+              <div
+                id="master-data-navigation"
+                className="ml-5 space-y-1 border-l border-white/15 pl-3"
+              >
+                {masterDataNavigation.map((item) => {
+                  const Icon = item.icon;
+                  const active = section === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => navigate(item.id)}
+                      className={`flex min-h-10 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${active ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+                    >
+                      <Icon size={18} /> {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <button
+              onClick={() => navigate(dataNavigation.id)}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${section === dataNavigation.id ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+            >
+              <FileJson2 size={19} /> {dataNavigation.label}
+            </button>
           </nav>
           <div className="border-t border-white/10 p-4">
             <div className="rounded-xl bg-white/5 p-3 text-xs leading-5 text-white/60">
