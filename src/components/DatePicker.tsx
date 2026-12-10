@@ -6,6 +6,7 @@ import {
   endOfWeek,
   format,
   isBefore,
+  isAfter,
   isSameDay,
   isSameMonth,
   isValid,
@@ -25,6 +26,8 @@ interface DatePickerProps {
   ariaInvalid?: boolean;
   disableWeekends?: boolean;
   min?: string;
+  max?: string;
+  disabledWeekdays?: number[];
 }
 
 function selectedDate(value: string): Date | null {
@@ -40,18 +43,25 @@ export function DatePicker({
   ariaInvalid = false,
   disableWeekends = false,
   min,
+  max,
+  disabledWeekdays = [],
 }: DatePickerProps) {
   const selected = selectedDate(value);
   const minimum = selectedDate(min ?? "");
+  const maximum = selectedDate(max ?? "");
   const [open, setOpen] = useState(false);
   const [visibleMonth, setVisibleMonth] = useState(() =>
-    startOfMonth(selected ?? new Date()),
+    startOfMonth(selected ?? minimum ?? new Date()),
   );
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (selected) setVisibleMonth(startOfMonth(selected));
-  }, [value]);
+    if (selected) {
+      setVisibleMonth(startOfMonth(selected));
+    } else if (minimum) {
+      setVisibleMonth(startOfMonth(minimum));
+    }
+  }, [value, min]);
 
   useEffect(() => {
     const close = (event: MouseEvent) => {
@@ -131,8 +141,11 @@ export function DatePicker({
             {days.map((day) => {
               const disabled =
                 (disableWeekends && isWeekend(day)) ||
+                disabledWeekdays.includes(day.getDay()) ||
                 (minimum !== null &&
-                  isBefore(startOfDay(day), startOfDay(minimum)));
+                  isBefore(startOfDay(day), startOfDay(minimum))) ||
+                (maximum !== null &&
+                  isAfter(startOfDay(day), startOfDay(maximum)));
               const active = selected ? isSameDay(day, selected) : false;
               return (
                 <button

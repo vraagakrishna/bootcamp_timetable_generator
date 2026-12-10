@@ -38,6 +38,7 @@ export interface UnavailableRange {
 export interface Instructor {
   id: string;
   name: string;
+  startMonth: string;
   roles: {
     teaching: boolean;
     help: boolean;
@@ -83,7 +84,7 @@ export interface SystemSettings {
 
 export interface MasterData {
   documentType: "master_data";
-  schemaVersion: 1;
+  schemaVersion: 2;
   metadata: {
     createdAt: string;
     updatedAt: string;
@@ -97,8 +98,132 @@ export interface MasterData {
   settings: SystemSettings;
 }
 
+export interface PlanningPeriod {
+  key: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  months: string[];
+  monthGroupingId: string | null;
+}
+
+export interface LessonPlanPart {
+  id: string;
+  mainTopicId: string;
+  subTopicId: string;
+  lessons: number;
+  preferredInstructorId: string | null;
+}
+
+export interface TimetableGroupPlan {
+  id: string;
+  groupIds: string[];
+  teachingWeekdays: Weekday[];
+  teachingDates: string[];
+  mainTopicIds: string[];
+  lessonParts: LessonPlanPart[];
+}
+
+export type TimetableSessionType = "teaching" | "help";
+
+export interface TimetableFlag {
+  occurrenceId: string;
+  sessionType: TimetableSessionType;
+  originalDate: string;
+  cause: string;
+  holidayId: string | null;
+  decision: "unresolved" | "moved" | "skipped";
+  replacementDate: string | null;
+}
+
+export interface TimetableDiagnostic {
+  id: string;
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  date?: string;
+  groupPlanId?: string;
+  instructorId?: string;
+}
+
+export interface TeachingSession {
+  id: string;
+  type: "teaching";
+  date: string;
+  startTime: string;
+  endTime: string;
+  timezone: "Africa/Johannesburg";
+  groupPlanId: string;
+  groupIds: string[];
+  mainTopicId: string;
+  mainTopicName: string;
+  subTopicId: string;
+  subTopicName: string;
+  instructorId: string;
+  instructorName: string;
+  rateCents: number;
+  sourceOccurrenceId: string;
+}
+
+export interface HelpSession {
+  id: string;
+  type: "help";
+  date: string;
+  startTime: string;
+  endTime: string;
+  timezone: "Africa/Johannesburg";
+  groupIds: string[];
+  instructorIds: string[];
+  instructors: Array<{
+    id: string;
+    name: string;
+    rateCents: number;
+  }>;
+  sourceOccurrenceIds: string[];
+}
+
+export type TimetableSession = TeachingSession | HelpSession;
+
+export interface TimetableRevision {
+  id: string;
+  revisionNumber: number;
+  generatedAt: string;
+  solverVersion: "1" | "2";
+  sessions: TimetableSession[];
+  totalCostCents: number;
+  instructorSessionCounts: Record<string, number>;
+  fairnessEligibleInstructorIds?: string[];
+}
+
+export interface TimetableAuditEntry {
+  id: string;
+  timestamp: string;
+  action: "created" | "saved" | "generated" | "generation_failed";
+  summary: string;
+}
+
+export interface TimetableDocument {
+  documentType: "timetable";
+  schemaVersion: 1;
+  storageKey: string;
+  period: PlanningPeriod;
+  status: "draft" | "generated" | "approved" | "published";
+  budgetCents: number;
+  groupPlans: TimetableGroupPlan[];
+  flags: TimetableFlag[];
+  diagnostics: TimetableDiagnostic[];
+  revisions: TimetableRevision[];
+  currentRevisionId: string | null;
+  audits: TimetableAuditEntry[];
+  metadata: {
+    createdAt: string;
+    updatedAt: string;
+  };
+}
+
 export type MasterSection =
   | "overview"
+  | "planning"
   | "topics"
   | "instructors"
   | "groups"

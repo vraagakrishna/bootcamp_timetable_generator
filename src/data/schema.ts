@@ -5,6 +5,7 @@ const weekdaySchema = z.enum(WEEKDAYS);
 const idSchema = z.string().min(1);
 const nameSchema = z.string().trim().min(1);
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 
 const subTopicSchema = z.object({ id: idSchema, name: nameSchema });
 
@@ -28,6 +29,7 @@ const instructorSchema = z
   .object({
     id: idSchema,
     name: nameSchema,
+    startMonth: monthSchema,
     roles: z.object({ teaching: z.boolean(), help: z.boolean() }),
     teachingRateCents: z.number().int().nonnegative().nullable(),
     helpRateCents: z.number().int().nonnegative().nullable(),
@@ -71,7 +73,7 @@ const instructorSchema = z
 const groupSchema = z.object({
   id: idSchema,
   number: nameSchema,
-  startMonth: z.string().regex(/^\d{4}-\d{2}$/),
+  startMonth: monthSchema,
   preferredTeachingDays: z.array(weekdaySchema).min(1),
 });
 
@@ -96,7 +98,7 @@ const monthGroupingSchema = z.object({
 export const masterDataSchema = z
   .object({
     documentType: z.literal("master_data"),
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     metadata: z.object({
       createdAt: z.string(),
       updatedAt: z.string(),

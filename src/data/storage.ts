@@ -3,6 +3,32 @@ import { masterDataSchema } from "./schema";
 import type { MasterData } from "../types";
 
 export const MASTER_DATA_KEY = "master_data";
+const LEGACY_INSTRUCTOR_START_MONTH = "2000-01";
+
+function migrateMasterData(value: unknown): unknown {
+  if (!value || typeof value !== "object") return value;
+  const document = value as Record<string, unknown>;
+  if (
+    document.documentType !== "master_data" ||
+    document.schemaVersion !== 1 ||
+    !Array.isArray(document.instructors)
+  ) {
+    return value;
+  }
+
+  return {
+    ...document,
+    schemaVersion: 2,
+    instructors: document.instructors.map((instructor) =>
+      instructor && typeof instructor === "object"
+        ? {
+            ...(instructor as Record<string, unknown>),
+            startMonth: LEGACY_INSTRUCTOR_START_MONTH,
+          }
+        : instructor,
+    ),
+  };
+}
 
 export function loadMasterData(): MasterData {
   const raw = localStorage.getItem(MASTER_DATA_KEY);
@@ -13,7 +39,17 @@ export function loadMasterData(): MasterData {
   }
 
   try {
-    return masterDataSchema.parse(JSON.parse(raw)) as MasterData;
+    const parsed = JSON.parse(raw) as unknown;
+    const migrated = migrateMasterData(parsed);
+    const validated = masterDataSchema.parse(migrated) as MasterData;
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      (parsed as Record<string, unknown>).schemaVersion === 1
+    ) {
+      localStorage.setItem(MASTER_DATA_KEY, JSON.stringify(validated));
+    }
+    return validated;
   } catch (error) {
     console.error("Could not load master data.", error);
     throw new Error(
@@ -40,7 +76,7 @@ export function parseMasterData(raw: string): MasterData {
     throw new Error("The selected file is not valid JSON.");
   }
 
-  const result = masterDataSchema.safeParse(parsed);
+  const result = masterDataSchema.safeParse(migrateMasterData(parsed));
   if (!result.success) {
     const first = result.error.issues[0];
     throw new Error(

@@ -28,7 +28,7 @@ const publicHolidays2026: Holiday[] = [
 export function createDefaultMasterData(): MasterData {
   return {
     documentType: "master_data",
-    schemaVersion: 1,
+    schemaVersion: 2,
     metadata: {
       createdAt: now,
       updatedAt: now,

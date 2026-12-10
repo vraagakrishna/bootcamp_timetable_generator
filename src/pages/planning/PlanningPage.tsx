@@ -1,0 +1,1652 @@
+import { useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  CalendarCheck,
+  ChevronsDown,
+  ChevronsUp,
+  Download,
+  Plus,
+  Save,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
+import { DatePicker } from "../../components/DatePicker";
+import { MonthPicker } from "../../components/MonthPicker";
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  Notice,
+  PageHeader,
+  Select,
+  ToggleChip,
+} from "../../components/ui";
+import {
+  createTimetableDocument,
+  downloadTimetable,
+  loadTimetable,
+  saveTimetable,
+} from "../../data/timetableStorage";
+import {
+  createId,
+  formatCurrency,
+  formatDate,
+  formatDateWithWeekday,
+  formatMonth,
+} from "../../lib/utils";
+import {
+  analyseTimetable,
+  generateTimetable,
+  PLANNING_WEEKDAYS,
+} from "../../timetable/generator";
+import {
+  addDays,
+  enumerateDates,
+  resolvePlanningPeriod,
+  weekdayForDate,
+} from "../../timetable/dates";
+import type {
+  LessonPlanPart,
+  MasterData,
+  TimetableDocument,
+  TimetableFlag,
+  TimetableGroupPlan,
+  TimetableSession,
+} from "../../types";
+import { useUnsavedChanges } from "../master/shared";
+
+interface PlanningPageProps {
+  data: MasterData;
+  notify: (message: string, tone?: "success" | "error") => void;
+  setUnsavedChanges: (hasUnsavedChanges: boolean) => void;
+}
+
+function currentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function openPeriod(month: string, data: MasterData): TimetableDocument {
+  const period = resolvePlanningPeriod(month, data.monthGroupings);
+  return loadTimetable(period) ?? createTimetableDocument(period);
+}
+
+function blankGroupPlan(): TimetableGroupPlan {
+  return {
+    id: createId("group_plan"),
+    groupIds: [],
+    teachingWeekdays: [],
+    teachingDates: [],
+    mainTopicIds: [],
+    lessonParts: [],
+  };
+}
+
+function blankLessonPart(
+  plan: TimetableGroupPlan,
+  data: MasterData,
+): LessonPlanPart {
+  const topic = data.mainTopics.find((item) =>
+    plan.mainTopicIds.includes(item.id),
+  );
+  return {
+    id: createId("lesson_part"),
+    mainTopicId: topic?.id ?? "",
+    subTopicId: topic?.subTopics[0]?.id ?? "",
+    lessons: 1,
+    preferredInstructorId: null,
+  };
+}
+
+export function PlanningPage({
+  data,
+  notify,
+  setUnsavedChanges,
+}: PlanningPageProps) {
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [timetable, setTimetable] = useState(() =>
+    openPeriod(currentMonth(), data),
+  );
+  const [collapsedGroupPlanIds, setCollapsedGroupPlanIds] = useState<
+    Set<string>
+  >(() => new Set());
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty, setUnsavedChanges);
+
+  const analysis = useMemo(
+    () => analyseTimetable(timetable, data),
+    [timetable, data],
+  );
+  const currentRevision = timetable.revisions.find(
+    (revision) => revision.id === timetable.currentRevisionId,
+  );
+  const allGroupPlansCollapsed =
+    timetable.groupPlans.length > 0 &&
+    timetable.groupPlans.every((plan) => collapsedGroupPlanIds.has(plan.id));
+
+  const replaceTimetable = (mutate: (draft: TimetableDocument) => void) => {
+    const draft = structuredClone(timetable);
+    mutate(draft);
+    draft.status = "draft";
+    draft.currentRevisionId = null;
+    draft.diagnostics = [];
+    setTimetable(draft);
+    setDirty(true);
+  };
+
+  const changeMonth = (month: string) => {
+    if (
+      dirty &&
+      !window.confirm(
+        "You have unsaved timetable changes. Change period and discard them?",
+      )
+    ) {
+      return;
+    }
+    try {
+      setSelectedMonth(month);
+      setTimetable(openPeriod(month, data));
+      setCollapsedGroupPlanIds(new Set());
+      setDirty(false);
+    } catch (error) {
+      notify(
+        error instanceof Error ? error.message : "Could not open timetable.",
+        "error",
+      );
+    }
+  };
+
+  const updatePlan = (
+    planId: string,
+    mutate: (plan: TimetableGroupPlan) => void,
+  ) => {
+    replaceTimetable((draft) => {
+      const plan = draft.groupPlans.find((item) => item.id === planId);
+      if (plan) mutate(plan);
+    });
+  };
+
+  const saveDraft = () => {
+    const next = saveTimetable(
+      {
+        ...timetable,
+        flags: analysis.flags,
+        diagnostics: analysis.diagnostics,
+      },
+      "saved",
+      `Saved draft with ${analysis.diagnostics.length} validation issue(s).`,
+    );
+    setTimetable(next);
+    setDirty(false);
+    notify(`${next.storageKey} saved locally.`);
+  };
+
+  const generate = () => {
+    const result = generateTimetable(timetable, data);
+    const success = result.revision !== null;
+    const saved = saveTimetable(
+      result.document,
+      success ? "generated" : "generation_failed",
+      success
+        ? `Generated revision ${result.revision!.revisionNumber}.`
+        : `Generation stopped with ${result.document.diagnostics.length} issue(s).`,
+    );
+    setTimetable(saved);
+    setDirty(false);
+    notify(
+      success
+        ? "Timetable generated and saved."
+        : "Timetable could not be generated. Review every flagged issue.",
+      success ? "success" : "error",
+    );
+    window.requestAnimationFrame(() => {
+      const target = success
+        ? window.document.getElementById("generated-timetable")
+        : (window.document.getElementById("holiday-flags") ??
+          window.document.getElementById("timetable-diagnostics"));
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  const downloadCurrent = () => {
+    downloadTimetable({
+      ...timetable,
+      flags: analysis.flags,
+      diagnostics:
+        timetable.diagnostics.length > 0
+          ? timetable.diagnostics
+          : analysis.diagnostics,
+    });
+    notify("Timetable downloaded. Remember to also download master_data.json.");
+  };
+
+  const updateFlags = (
+    occurrenceIds: string[],
+    update: Partial<Pick<TimetableFlag, "decision" | "replacementDate">>,
+  ) => {
+    replaceTimetable((draft) => {
+      const latestFlags = analyseTimetable(draft, data).flags;
+      draft.flags = latestFlags.map((flag) =>
+        occurrenceIds.includes(flag.occurrenceId)
+          ? { ...flag, ...update }
+          : flag,
+      );
+    });
+  };
+
+  return (
+    <>
+      <PageHeader
+        eyebrow="Planning"
+        title="Generate Timetable"
+        description="Build a monthly or grouped-period plan, resolve holiday flags, and generate a fair, clash-free instructor allocation without exceeding the budget."
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={downloadCurrent}>
+              <Download size={18} /> Download JSON
+            </Button>
+            <Button variant="secondary" onClick={saveDraft}>
+              <Save size={18} /> Save Draft
+            </Button>
+            <Button onClick={generate}>
+              <Sparkles size={18} /> Generate Timetable
+            </Button>
+          </div>
+        }
+      />
+
+      <Card className="p-6">
+        <div className="grid gap-5 md:grid-cols-[minmax(240px,0.7fr)_1fr_minmax(220px,0.6fr)] md:items-end">
+          <Field label="Planning month" hint="Choose any past or future month.">
+            <MonthPicker
+              value={selectedMonth}
+              onChange={changeMonth}
+              ariaLabel="Planning month"
+            />
+          </Field>
+          <div className="rounded-xl bg-leaf-100 px-4 py-3">
+            <span className="block text-sm font-semibold text-leaf-700">
+              Resolved planning period
+            </span>
+            <strong className="mt-1 block text-lg">
+              {timetable.period.label}
+            </strong>
+            <span className="text-sm text-ink-600">{timetable.storageKey}</span>
+          </div>
+          <Field label="Maximum budget (ZAR)">
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={(timetable.budgetCents / 100).toString()}
+              onChange={(event) =>
+                replaceTimetable((draft) => {
+                  draft.budgetCents = Math.max(
+                    0,
+                    Math.round(Number(event.target.value || 0) * 100),
+                  );
+                })
+              }
+            />
+          </Field>
+        </div>
+      </Card>
+
+      <Card className="mt-6 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink-950/10 pb-4">
+          <div>
+            <h2 className="text-xl font-semibold">Group Plans</h2>
+            <p className="mt-1 text-sm text-ink-600">
+              Configure the groups, teaching schedule, topics, and lesson
+              allocation for this planning period.
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={timetable.groupPlans.length === 0}
+            aria-expanded={!allGroupPlansCollapsed}
+            aria-controls="group-plans"
+            onClick={() =>
+              setCollapsedGroupPlanIds(
+                allGroupPlansCollapsed
+                  ? new Set()
+                  : new Set(timetable.groupPlans.map((plan) => plan.id)),
+              )
+            }
+          >
+            {allGroupPlansCollapsed ? (
+              <>
+                <ChevronsDown size={18} /> Expand All
+              </>
+            ) : (
+              <>
+                <ChevronsUp size={18} /> Collapse All
+              </>
+            )}
+          </Button>
+        </div>
+
+        <div id="group-plans" className="mt-5 space-y-6">
+          {timetable.groupPlans.map((plan, planIndex) => (
+            <GroupPlanEditor
+              key={plan.id}
+              plan={plan}
+              planIndex={planIndex}
+              data={data}
+              periodStart={timetable.period.startDate}
+              periodEnd={timetable.period.endDate}
+              lessonCount={analysis.lessonCounts[plan.id] ?? 0}
+              isCollapsed={collapsedGroupPlanIds.has(plan.id)}
+              groupIdsAssignedToOtherPlans={
+                new Set(
+                  timetable.groupPlans
+                    .filter((otherPlan) => otherPlan.id !== plan.id)
+                    .flatMap((otherPlan) => otherPlan.groupIds),
+                )
+              }
+              onToggleCollapsed={() =>
+                setCollapsedGroupPlanIds((current) => {
+                  const next = new Set(current);
+                  if (next.has(plan.id)) next.delete(plan.id);
+                  else next.add(plan.id);
+                  return next;
+                })
+              }
+              onUpdate={(mutate) => updatePlan(plan.id, mutate)}
+              onRemove={() => {
+                setCollapsedGroupPlanIds((current) => {
+                  const next = new Set(current);
+                  next.delete(plan.id);
+                  return next;
+                });
+                replaceTimetable((draft) => {
+                  draft.groupPlans = draft.groupPlans.filter(
+                    (item) => item.id !== plan.id,
+                  );
+                });
+              }}
+            />
+          ))}
+        </div>
+
+        <Button
+          variant="secondary"
+          className="mt-5"
+          onClick={() =>
+            replaceTimetable((draft) => {
+              draft.groupPlans.push(blankGroupPlan());
+            })
+          }
+        >
+          <Plus size={18} /> Add Group Plan
+        </Button>
+      </Card>
+
+      <HolidayFlags
+        flags={analysis.flags}
+        timetable={timetable}
+        data={data}
+        onUpdate={updateFlags}
+      />
+
+      <Diagnostics
+        diagnostics={
+          timetable.diagnostics.length > 0
+            ? timetable.diagnostics
+            : analysis.diagnostics
+        }
+      />
+
+      {currentRevision && (
+        <GeneratedResult
+          revision={currentRevision}
+          data={data}
+          timetable={timetable}
+          onDownload={() => {
+            downloadTimetable(timetable);
+            notify(
+              "Timetable downloaded. Remember to also download master_data.json.",
+            );
+          }}
+        />
+      )}
+
+      {!currentRevision && timetable.groupPlans.length === 0 && (
+        <div className="mt-6">
+          <EmptyState title="No group plans yet">
+            Add a group plan to choose groups, teaching days, topics and the
+            ordered lesson split for this period.
+          </EmptyState>
+        </div>
+      )}
+    </>
+  );
+}
+
+function GroupPlanEditor({
+  plan,
+  planIndex,
+  data,
+  periodStart,
+  periodEnd,
+  lessonCount,
+  isCollapsed,
+  groupIdsAssignedToOtherPlans,
+  onToggleCollapsed,
+  onUpdate,
+  onRemove,
+}: {
+  plan: TimetableGroupPlan;
+  planIndex: number;
+  data: MasterData;
+  periodStart: string;
+  periodEnd: string;
+  lessonCount: number;
+  isCollapsed: boolean;
+  groupIdsAssignedToOtherPlans: Set<string>;
+  onToggleCollapsed: () => void;
+  onUpdate: (mutate: (plan: TimetableGroupPlan) => void) => void;
+  onRemove: () => void;
+}) {
+  const [individualTeachingDate, setIndividualTeachingDate] = useState("");
+  const allocated = plan.lessonParts.reduce(
+    (total, part) => total + Number(part.lessons || 0),
+    0,
+  );
+  const weekdays = data.settings.weekendTimetablesEnabled
+    ? PLANNING_WEEKDAYS
+    : PLANNING_WEEKDAYS.filter((day) => day !== "Saturday" && day !== "Sunday");
+  const groupsByStartMonth = [...data.groups].sort(
+    (first, second) =>
+      first.startMonth.localeCompare(second.startMonth) ||
+      first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
+  );
+  const selectedGroups = groupsByStartMonth
+    .filter((group) => plan.groupIds.includes(group.id))
+    .map((group) => group.number);
+  const selectedTeachingDays = weekdays.filter((day) =>
+    plan.teachingWeekdays.includes(day),
+  );
+  const selectedTeachingDates = [...(plan.teachingDates ?? [])].sort();
+  const teachingScheduleSummary = [
+    selectedTeachingDays.length > 0
+      ? `Recurring: ${selectedTeachingDays.join(", ")}`
+      : null,
+    selectedTeachingDates.length > 0
+      ? `Individual: ${selectedTeachingDates.map(formatDate).join(", ")}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const selectedTopics = data.mainTopics
+    .filter((topic) => plan.mainTopicIds.includes(topic.id))
+    .map((topic) => topic.name);
+  const summaryItems = [
+    {
+      label: "Groups",
+      value:
+        selectedGroups.length > 0 ? selectedGroups.join(", ") : "None selected",
+    },
+    {
+      label: "Teaching days",
+      value: teachingScheduleSummary || "None selected",
+    },
+    {
+      label: "Main topics",
+      value:
+        selectedTopics.length > 0 ? selectedTopics.join(", ") : "None selected",
+    },
+    {
+      label: "Lesson allocation",
+      value: `${allocated} of ${lessonCount} lessons`,
+    },
+  ];
+
+  const toggleGroup = (groupId: string) => {
+    if (
+      !plan.groupIds.includes(groupId) &&
+      groupIdsAssignedToOtherPlans.has(groupId)
+    ) {
+      return;
+    }
+
+    onUpdate((draft) => {
+      const selected = draft.groupIds.includes(groupId);
+      draft.groupIds = selected
+        ? draft.groupIds.filter((id) => id !== groupId)
+        : [...draft.groupIds, groupId];
+      if (
+        !selected &&
+        draft.teachingWeekdays.length === 0 &&
+        (draft.teachingDates ?? []).length === 0
+      ) {
+        const group = data.groups.find((item) => item.id === groupId);
+        draft.teachingWeekdays =
+          group?.preferredTeachingDays.filter(
+            (day) => day !== "Friday" && weekdays.includes(day),
+          ) ?? [];
+      }
+    });
+  };
+
+  return (
+    <Card className="p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-sm font-bold uppercase tracking-[0.14em] text-leaf-700">
+            Group Plan {planIndex + 1}
+          </p>
+          <h2 className="mt-1 text-xl font-semibold">Monthly details</h2>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="secondary"
+            onClick={onToggleCollapsed}
+            aria-expanded={!isCollapsed}
+            aria-controls={`group-plan-${plan.id}-details`}
+          >
+            {isCollapsed ? (
+              <>
+                <ChevronsDown size={18} /> Expand
+              </>
+            ) : (
+              <>
+                <ChevronsUp size={18} /> Collapse
+              </>
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={onRemove}
+            aria-label="Remove group plan"
+          >
+            <Trash2 size={18} /> Remove
+          </Button>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-3 rounded-xl border border-ink-950/10 bg-paper p-4 sm:grid-cols-2 xl:grid-cols-4">
+        {summaryItems.map((item) => (
+          <div key={item.label} className="min-w-0">
+            <p className="text-sm font-semibold text-ink-600">{item.label}</p>
+            <p className="mt-1 break-words font-medium text-ink-950">
+              {item.value}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div id={`group-plan-${plan.id}-details`} hidden={isCollapsed}>
+        <div className="mt-6 grid gap-6 lg:grid-cols-2">
+          <Field
+            label="Groups"
+            hint="Select several groups to merge their sessions."
+          >
+            <div className="flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2">
+              {groupsByStartMonth.map((group) => (
+                <ToggleChip
+                  key={group.id}
+                  checked={plan.groupIds.includes(group.id)}
+                  disabled={
+                    !plan.groupIds.includes(group.id) &&
+                    groupIdsAssignedToOtherPlans.has(group.id)
+                  }
+                  onChange={() => toggleGroup(group.id)}
+                  title={
+                    groupIdsAssignedToOtherPlans.has(group.id)
+                      ? "Already selected in another group plan"
+                      : undefined
+                  }
+                >
+                  {group.number}
+                </ToggleChip>
+              ))}
+              {data.groups.length === 0 && (
+                <span className="px-2 py-1 text-sm text-ink-600">
+                  Add groups in Master Data first.
+                </span>
+              )}
+            </div>
+          </Field>
+          <Field
+            label="Teaching days"
+            hint="Choose recurring weekdays, individual dates, or both. Friday is reserved for help sessions."
+          >
+            <span className="mb-1.5 block text-sm font-medium text-ink-600">
+              Recurring weekdays
+            </span>
+            <div className="flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2">
+              {weekdays.map((day) => (
+                <ToggleChip
+                  key={day}
+                  checked={plan.teachingWeekdays.includes(day)}
+                  onChange={() =>
+                    onUpdate((draft) => {
+                      draft.teachingWeekdays = draft.teachingWeekdays.includes(
+                        day,
+                      )
+                        ? draft.teachingWeekdays.filter((item) => item !== day)
+                        : [...draft.teachingWeekdays, day];
+                    })
+                  }
+                >
+                  {day}
+                </ToggleChip>
+              ))}
+            </div>
+            <span className="mb-1.5 mt-4 block text-sm font-medium text-ink-600">
+              Individual teaching dates
+            </span>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <DatePicker
+                value={individualTeachingDate}
+                onChange={setIndividualTeachingDate}
+                ariaLabel="Individual teaching date"
+                min={periodStart}
+                max={periodEnd}
+                disabledWeekdays={[5]}
+                disableWeekends={!data.settings.weekendTimetablesEnabled}
+              />
+              <Button
+                variant="secondary"
+                disabled={
+                  !individualTeachingDate ||
+                  selectedTeachingDates.includes(individualTeachingDate)
+                }
+                onClick={() => {
+                  if (!individualTeachingDate) return;
+                  onUpdate((draft) => {
+                    draft.teachingDates = [
+                      ...new Set([
+                        ...(draft.teachingDates ?? []),
+                        individualTeachingDate,
+                      ]),
+                    ].sort();
+                  });
+                  setIndividualTeachingDate("");
+                }}
+              >
+                <Plus size={18} /> Add Date
+              </Button>
+            </div>
+            {selectedTeachingDates.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2">
+                {selectedTeachingDates.map((date) => (
+                  <span
+                    key={date}
+                    className="inline-flex items-center gap-2 rounded-full bg-leaf-100 px-3 py-1.5 text-sm font-medium text-leaf-700"
+                  >
+                    {formatDateWithWeekday(date)}
+                    <button
+                      type="button"
+                      className="rounded-full p-0.5 hover:bg-leaf-200"
+                      aria-label={`Remove individual teaching date ${formatDateWithWeekday(date)}`}
+                      onClick={() =>
+                        onUpdate((draft) => {
+                          draft.teachingDates = (
+                            draft.teachingDates ?? []
+                          ).filter((item) => item !== date);
+                        })
+                      }
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </Field>
+        </div>
+
+        <Field
+          label="Main topics"
+          hint={`Choose ${data.settings.minMainTopics}–${data.settings.maxMainTopics} topics.`}
+        >
+          <div className="mt-1 flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2">
+            {data.mainTopics.map((topic) => (
+              <ToggleChip
+                key={topic.id}
+                checked={plan.mainTopicIds.includes(topic.id)}
+                onChange={() =>
+                  onUpdate((draft) => {
+                    const removing = draft.mainTopicIds.includes(topic.id);
+                    draft.mainTopicIds = removing
+                      ? draft.mainTopicIds.filter((id) => id !== topic.id)
+                      : [...draft.mainTopicIds, topic.id];
+                    if (removing) {
+                      draft.lessonParts = draft.lessonParts.filter(
+                        (part) => part.mainTopicId !== topic.id,
+                      );
+                    }
+                  })
+                }
+              >
+                {topic.name}
+              </ToggleChip>
+            ))}
+          </div>
+        </Field>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-ink-950/10 pt-5">
+          <div>
+            <h3 className="font-semibold">Ordered lesson plan</h3>
+            <p
+              className={`text-sm ${allocated === lessonCount ? "text-leaf-700" : "text-amber-700"}`}
+            >
+              {lessonCount} teaching dates · {allocated} lessons allocated ·{" "}
+              {lessonCount - allocated} remaining
+            </p>
+          </div>
+          <Button
+            variant="secondary"
+            disabled={plan.mainTopicIds.length === 0}
+            onClick={() =>
+              onUpdate((draft) => {
+                draft.lessonParts.push(blankLessonPart(draft, data));
+              })
+            }
+          >
+            <Plus size={18} /> Add Lesson Part
+          </Button>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {plan.lessonParts.map((part, index) => {
+            const topic = data.mainTopics.find(
+              (item) => item.id === part.mainTopicId,
+            );
+            const eligibleInstructors = data.instructors.filter(
+              (instructor) =>
+                instructor.roles.teaching &&
+                instructor.teachableSubTopicIds.includes(part.subTopicId),
+            );
+            return (
+              <div
+                key={part.id}
+                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_1fr_1fr_7rem_1fr_auto] md:items-end"
+              >
+                <span className="pb-3 text-center text-sm font-bold text-ink-400">
+                  {index + 1}
+                </span>
+                <Field label="Main topic">
+                  <Select
+                    value={part.mainTopicId}
+                    onChange={(event) =>
+                      onUpdate((draft) => {
+                        const item = draft.lessonParts.find(
+                          (lesson) => lesson.id === part.id,
+                        );
+                        if (!item) return;
+                        item.mainTopicId = event.target.value;
+                        item.subTopicId =
+                          data.mainTopics.find(
+                            (mainTopic) => mainTopic.id === event.target.value,
+                          )?.subTopics[0]?.id ?? "";
+                        item.preferredInstructorId = null;
+                      })
+                    }
+                  >
+                    {data.mainTopics
+                      .filter((item) => plan.mainTopicIds.includes(item.id))
+                      .map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </Select>
+                </Field>
+                <Field label="Sub topic">
+                  <Select
+                    value={part.subTopicId}
+                    onChange={(event) =>
+                      onUpdate((draft) => {
+                        const item = draft.lessonParts.find(
+                          (lesson) => lesson.id === part.id,
+                        );
+                        if (item) {
+                          item.subTopicId = event.target.value;
+                          item.preferredInstructorId = null;
+                        }
+                      })
+                    }
+                  >
+                    {topic?.subTopics.map((subTopic) => (
+                      <option key={subTopic.id} value={subTopic.id}>
+                        {subTopic.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Lessons">
+                  <Input
+                    type="number"
+                    min="1"
+                    value={part.lessons}
+                    onChange={(event) =>
+                      onUpdate((draft) => {
+                        const item = draft.lessonParts.find(
+                          (lesson) => lesson.id === part.id,
+                        );
+                        if (item) item.lessons = Number(event.target.value);
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Preferred instructor">
+                  <Select
+                    value={part.preferredInstructorId ?? ""}
+                    onChange={(event) =>
+                      onUpdate((draft) => {
+                        const item = draft.lessonParts.find(
+                          (lesson) => lesson.id === part.id,
+                        );
+                        if (item)
+                          item.preferredInstructorId =
+                            event.target.value || null;
+                      })
+                    }
+                  >
+                    <option value="">Choose balanced valid</option>
+                    {eligibleInstructors.map((instructor) => (
+                      <option key={instructor.id} value={instructor.id}>
+                        {instructor.name} · starts{" "}
+                        {formatMonth(instructor.startMonth)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Button
+                  variant="ghost"
+                  aria-label={`Remove lesson part ${index + 1}`}
+                  onClick={() =>
+                    onUpdate((draft) => {
+                      draft.lessonParts = draft.lessonParts.filter(
+                        (item) => item.id !== part.id,
+                      );
+                    })
+                  }
+                >
+                  <Trash2 size={18} />
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function HolidayFlags({
+  flags,
+  timetable,
+  data,
+  onUpdate,
+}: {
+  flags: TimetableFlag[];
+  timetable: TimetableDocument;
+  data: MasterData;
+  onUpdate: (
+    occurrenceIds: string[],
+    update: Partial<Pick<TimetableFlag, "decision" | "replacementDate">>,
+  ) => void;
+}) {
+  if (flags.length === 0) return null;
+
+  const holidayGroups = Array.from(
+    flags.reduce((groups, flag) => {
+      const key = flag.holidayId ?? flag.cause;
+      groups.set(key, [...(groups.get(key) ?? []), flag]);
+      return groups;
+    }, new Map<string, TimetableFlag[]>()),
+  ).map(([key, holidayFlags]) => ({
+    key,
+    holiday: data.holidays.find(
+      (holiday) => holiday.id === holidayFlags[0].holidayId,
+    ),
+    flags: holidayFlags,
+  }));
+
+  return (
+    <Card className="mt-6 overflow-visible p-6">
+      <div id="holiday-flags" className="scroll-mt-24" />
+      <div className="flex items-start gap-3">
+        <div className="rounded-xl bg-amber-100 p-2.5 text-amber-800">
+          <AlertTriangle size={22} />
+        </div>
+        <div>
+          <h2 className="text-xl font-semibold">Holiday Flags</h2>
+          <p className="text-sm text-ink-600">
+            Apply one decision to a whole holiday, then expand it to review or
+            override individual sessions.
+          </p>
+        </div>
+      </div>
+      <div className="mt-5 space-y-4">
+        {holidayGroups.map(({ key, holiday, flags: holidayFlags }) => {
+          const decisions = new Set(holidayFlags.map((flag) => flag.decision));
+          const bulkDecision =
+            decisions.size === 1 ? holidayFlags[0].decision : "mixed";
+          const unresolvedCount = holidayFlags.filter(
+            (flag) => flag.decision === "unresolved",
+          ).length;
+          const rangeLabel = holiday
+            ? holiday.startDate === holiday.endDate
+              ? formatDate(holiday.startDate)
+              : `${formatDate(holiday.startDate)} – ${formatDate(holiday.endDate)}`
+            : formatDate(holidayFlags[0].originalDate);
+
+          return (
+            <div
+              key={key}
+              className="rounded-xl border border-amber-200 bg-amber-50 p-4"
+            >
+              <div className="grid gap-4 md:grid-cols-[1fr_minmax(220px,0.45fr)] md:items-end">
+                <div>
+                  <span className="text-sm font-bold uppercase text-amber-800">
+                    {holiday?.category ?? "Holiday"}
+                  </span>
+                  <h3 className="mt-1 text-lg font-semibold">
+                    {holiday?.name ?? holidayFlags[0].cause}
+                  </h3>
+                  <p className="mt-1 text-sm text-ink-600">
+                    {rangeLabel} · {holidayFlags.length} affected session
+                    {holidayFlags.length === 1 ? "" : "s"}
+                    {unresolvedCount > 0
+                      ? ` · ${unresolvedCount} awaiting a decision`
+                      : ""}
+                  </p>
+                </div>
+                <Field label="Apply to all affected sessions">
+                  <Select
+                    value={bulkDecision}
+                    onChange={(event) => {
+                      const decision = event.target
+                        .value as TimetableFlag["decision"];
+                      onUpdate(
+                        holidayFlags.map((flag) => flag.occurrenceId),
+                        decision === "moved"
+                          ? { decision }
+                          : { decision, replacementDate: null },
+                      );
+                    }}
+                  >
+                    {bulkDecision === "mixed" && (
+                      <option value="mixed" disabled>
+                        Mixed decisions
+                      </option>
+                    )}
+                    <option value="unresolved">Needs decision</option>
+                    <option value="moved">Move all sessions</option>
+                    <option value="skipped">Skip all sessions</option>
+                  </Select>
+                </Field>
+              </div>
+
+              <details className="mt-4 border-t border-amber-200 pt-4">
+                <summary className="cursor-pointer font-semibold text-amber-900">
+                  Review or override individual sessions
+                </summary>
+                <div className="mt-3 space-y-3">
+                  {holidayFlags.map((flag) => (
+                    <div
+                      key={flag.occurrenceId}
+                      className="grid gap-4 rounded-xl border border-amber-200 bg-white p-4 md:grid-cols-[1fr_12rem_minmax(220px,0.7fr)] md:items-end"
+                    >
+                      <div>
+                        <span className="text-sm font-bold uppercase text-amber-800">
+                          {flag.sessionType} session
+                        </span>
+                        <p className="mt-1 font-semibold">
+                          {formatDateWithWeekday(flag.originalDate)}
+                        </p>
+                      </div>
+                      <Field label="Decision">
+                        <Select
+                          value={flag.decision}
+                          onChange={(event) =>
+                            onUpdate(
+                              [flag.occurrenceId],
+                              event.target.value === "moved"
+                                ? {
+                                    decision: event.target
+                                      .value as TimetableFlag["decision"],
+                                  }
+                                : {
+                                    decision: event.target
+                                      .value as TimetableFlag["decision"],
+                                    replacementDate: null,
+                                  },
+                            )
+                          }
+                        >
+                          <option value="unresolved">Needs decision</option>
+                          <option value="moved">Move session</option>
+                          <option value="skipped">Skip session</option>
+                        </Select>
+                      </Field>
+                      {flag.decision === "moved" ? (
+                        <Field label="Replacement date">
+                          <DatePicker
+                            value={flag.replacementDate ?? ""}
+                            onChange={(replacementDate) =>
+                              onUpdate([flag.occurrenceId], {
+                                replacementDate,
+                              })
+                            }
+                            ariaLabel={`Replacement date for ${flag.originalDate}`}
+                            disableWeekends={
+                              !data.settings.weekendTimetablesEnabled
+                            }
+                            min={timetable.period.startDate}
+                          />
+                        </Field>
+                      ) : (
+                        <div />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+function Diagnostics({
+  diagnostics,
+}: {
+  diagnostics: TimetableDocument["diagnostics"];
+}) {
+  if (diagnostics.length === 0) return null;
+  return (
+    <Card className="mt-6 border-red-200 p-6">
+      <div id="timetable-diagnostics" className="scroll-mt-24" />
+      <div className="flex items-center gap-3 text-red-800">
+        <AlertTriangle size={22} />
+        <h2 className="text-xl font-semibold">
+          {diagnostics.length} Issue{diagnostics.length === 1 ? "" : "s"} to Fix
+        </h2>
+      </div>
+      <ul className="mt-4 space-y-2">
+        {diagnostics.map((item) => (
+          <li
+            key={item.id}
+            className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
+          >
+            {item.message}
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function groupNumbers(groupIds: string[], data: MasterData): string {
+  const selected = new Set(groupIds);
+  const knownGroups = data.groups
+    .filter((group) => selected.has(group.id))
+    .sort(
+      (first, second) =>
+        first.startMonth.localeCompare(second.startMonth) ||
+        first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
+    );
+  const knownIds = new Set(knownGroups.map((group) => group.id));
+  return [
+    ...knownGroups.map((group) => group.number),
+    ...groupIds.filter((groupId) => !knownIds.has(groupId)),
+  ].join(", ");
+}
+
+function GeneratedResult({
+  revision,
+  data,
+  timetable,
+  onDownload,
+}: {
+  revision: TimetableDocument["revisions"][number];
+  data: MasterData;
+  timetable: TimetableDocument;
+  onDownload: () => void;
+}) {
+  const [instructorSummariesCollapsed, setInstructorSummariesCollapsed] =
+    useState(false);
+  const [groupSummariesCollapsed, setGroupSummariesCollapsed] = useState(false);
+  const sessionsByDate = new Map<string, typeof revision.sessions>();
+  revision.sessions.forEach((session) => {
+    sessionsByDate.set(session.date, [
+      ...(sessionsByDate.get(session.date) ?? []),
+      session,
+    ]);
+  });
+  const allocationByInstructor = new Map<
+    string,
+    {
+      teachingSessionCount: number;
+      teachingEarningsCents: number;
+      helpSessionCount: number;
+      helpEarningsCents: number;
+      sessions: TimetableSession[];
+    }
+  >();
+  revision.sessions.forEach((session) => {
+    const allocations =
+      session.type === "teaching"
+        ? [{ id: session.instructorId, rateCents: session.rateCents }]
+        : session.instructors;
+    allocations.forEach((allocation) => {
+      const current = allocationByInstructor.get(allocation.id) ?? {
+        teachingSessionCount: 0,
+        teachingEarningsCents: 0,
+        helpSessionCount: 0,
+        helpEarningsCents: 0,
+        sessions: [],
+      };
+      allocationByInstructor.set(allocation.id, {
+        ...current,
+        sessions: [...current.sessions, session],
+        ...(session.type === "teaching"
+          ? {
+              teachingSessionCount: current.teachingSessionCount + 1,
+              teachingEarningsCents:
+                current.teachingEarningsCents + allocation.rateCents,
+            }
+          : {
+              helpSessionCount: current.helpSessionCount + 1,
+              helpEarningsCents:
+                current.helpEarningsCents + allocation.rateCents,
+            }),
+      });
+    });
+  });
+  const fairnessEligibleInstructorIds = new Set(
+    revision.fairnessEligibleInstructorIds ?? allocationByInstructor.keys(),
+  );
+  const instructorAllocations = data.instructors
+    .filter((instructor) => fairnessEligibleInstructorIds.has(instructor.id))
+    .map((instructor) => ({
+      instructor,
+      ...(allocationByInstructor.get(instructor.id) ?? {
+        teachingSessionCount: 0,
+        teachingEarningsCents: 0,
+        helpSessionCount: 0,
+        helpEarningsCents: 0,
+        sessions: [],
+      }),
+    }))
+    .sort((first, second) =>
+      first.instructor.name.localeCompare(second.instructor.name),
+    );
+  const plannedGroupIds = new Set(
+    timetable.groupPlans.flatMap((plan) => plan.groupIds),
+  );
+  const groupTimetables = data.groups
+    .filter((group) => plannedGroupIds.has(group.id))
+    .sort(
+      (first, second) =>
+        first.startMonth.localeCompare(second.startMonth) ||
+        first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
+    )
+    .map((group) => ({
+      group,
+      sessions: revision.sessions.filter((session) =>
+        session.groupIds.includes(group.id),
+      ),
+    }));
+  const weekDays = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ];
+  const weeksByStart = new Map<string, string[]>();
+  enumerateDates(timetable.period.startDate, timetable.period.endDate)
+    .filter((date) => {
+      if (data.settings.weekendTimetablesEnabled) return true;
+      const weekday = weekdayForDate(date);
+      return weekday !== "Saturday" && weekday !== "Sunday";
+    })
+    .forEach((date) => {
+      const weekdayIndex = weekDays.indexOf(weekdayForDate(date));
+      const weekStart = addDays(date, -weekdayIndex);
+      weeksByStart.set(weekStart, [
+        ...(weeksByStart.get(weekStart) ?? []),
+        date,
+      ]);
+    });
+  const weeks = [...weeksByStart.entries()];
+  return (
+    <div id="generated-timetable" className="mt-6 scroll-mt-24">
+      <Card className="p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-leaf-100 p-2.5 text-leaf-700">
+              <CalendarCheck size={22} />
+            </div>
+            <div>
+              <h2 className="text-xl font-semibold">Generated Timetable</h2>
+              <p className="text-sm text-ink-600">
+                Revision {revision.revisionNumber} · {revision.sessions.length}{" "}
+                sessions · {formatCurrency(revision.totalCostCents)} of{" "}
+                {formatCurrency(timetable.budgetCents)}
+              </p>
+            </div>
+          </div>
+          <Button variant="secondary" onClick={onDownload}>
+            <Download size={18} /> Download JSON
+          </Button>
+        </div>
+        <Notice tone="success">
+          All hard rules passed: no holiday sessions, unavailable instructors,
+          double bookings, missing help coverage or budget overrun were found.
+          Instructor workload and earnings were balanced across eligible staff.
+        </Notice>
+        <div className="mt-5 rounded-2xl border border-ink-950/10 bg-paper p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">Instructor timetable summaries</h3>
+              <p className="mt-1 text-sm text-ink-600">
+                Review each instructor's generated sessions, workload, and pay
+                distribution.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              aria-expanded={!instructorSummariesCollapsed}
+              aria-controls="instructor-timetable-summaries"
+              onClick={() =>
+                setInstructorSummariesCollapsed(
+                  (currentlyCollapsed) => !currentlyCollapsed,
+                )
+              }
+            >
+              {instructorSummariesCollapsed ? (
+                <>
+                  <ChevronsDown size={18} /> Expand All
+                </>
+              ) : (
+                <>
+                  <ChevronsUp size={18} /> Collapse All
+                </>
+              )}
+            </Button>
+          </div>
+          <div
+            id="instructor-timetable-summaries"
+            hidden={instructorSummariesCollapsed}
+            className="mt-3 space-y-4"
+          >
+            {instructorAllocations.map(
+              ({
+                instructor,
+                teachingSessionCount,
+                teachingEarningsCents,
+                helpSessionCount,
+                helpEarningsCents,
+                sessions,
+              }) => (
+                <InstructorTimetableSummary
+                  key={instructor.id}
+                  instructorName={instructor.name}
+                  teachingSessionCount={teachingSessionCount}
+                  teachingEarningsCents={teachingEarningsCents}
+                  helpSessionCount={helpSessionCount}
+                  helpEarningsCents={helpEarningsCents}
+                  sessions={sessions}
+                  data={data}
+                />
+              ),
+            )}
+          </div>
+        </div>
+        <div className="mt-5 rounded-2xl border border-ink-950/10 bg-paper p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">Group timetable summaries</h3>
+              <p className="mt-1 text-sm text-ink-600">
+                Review the generated timetable from each group's student point
+                of view.
+              </p>
+            </div>
+            <Button
+              variant="secondary"
+              aria-expanded={!groupSummariesCollapsed}
+              aria-controls="group-timetable-summaries"
+              onClick={() =>
+                setGroupSummariesCollapsed(
+                  (currentlyCollapsed) => !currentlyCollapsed,
+                )
+              }
+            >
+              {groupSummariesCollapsed ? (
+                <>
+                  <ChevronsDown size={18} /> Expand All
+                </>
+              ) : (
+                <>
+                  <ChevronsUp size={18} /> Collapse All
+                </>
+              )}
+            </Button>
+          </div>
+          <div
+            id="group-timetable-summaries"
+            hidden={groupSummariesCollapsed}
+            className="mt-3 space-y-4"
+          >
+            {groupTimetables.map(({ group, sessions }) => (
+              <GroupTimetableSummary
+                key={group.id}
+                groupNumber={group.number}
+                sessions={sessions}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="mt-5 flex flex-wrap gap-4 text-sm font-semibold">
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3 w-3 rounded-sm bg-[rgb(22,101,52)]" />
+            Teaching session
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3 w-3 rounded-sm bg-[rgb(146,64,14)]" />
+            Help session
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span className="h-3 w-3 rounded-sm border border-red-300 bg-red-100" />
+            Holiday
+          </span>
+        </div>
+        <div className="mt-5 space-y-5">
+          {weeks.map(([weekStart, dates], weekIndex) => (
+            <section
+              key={weekStart}
+              className="overflow-hidden rounded-2xl border border-ink-950/15"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-ink-950 px-4 py-3 text-white">
+                <h3 className="font-semibold">Week {weekIndex + 1}</h3>
+                <span className="text-sm text-white/70">
+                  Week of {formatDateWithWeekday(weekStart)}
+                </span>
+              </div>
+              <div className="divide-y divide-ink-950/10">
+                {dates.map((date) => {
+                  const sessions = sessionsByDate.get(date) ?? [];
+                  const holiday = data.holidays.find(
+                    (item) => item.startDate <= date && item.endDate >= date,
+                  );
+                  return (
+                    <div
+                      key={date}
+                      className={`grid gap-3 px-4 py-4 md:grid-cols-[190px_1fr] ${holiday ? "bg-red-50/50" : "bg-white"}`}
+                    >
+                      <div>
+                        <strong className="block">
+                          {formatDateWithWeekday(date)}
+                        </strong>
+                        {holiday && (
+                          <span className="mt-2 inline-flex rounded-full border border-red-200 bg-red-100 px-2.5 py-1 text-xs font-bold text-red-800">
+                            {holiday.category}
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        {holiday && (
+                          <div className="rounded-lg border border-red-200 bg-red-100 px-3 py-2 text-sm text-red-900">
+                            <strong>{holiday.name}</strong>
+                            <span className="ml-1">
+                              — no sessions are scheduled on this holiday.
+                            </span>
+                          </div>
+                        )}
+                        {sessions.map((session) => (
+                          <div
+                            key={session.id}
+                            className={`rounded-lg p-3 text-sm text-white ${session.type === "teaching" ? "bg-[rgb(22,101,52)]" : "bg-[rgb(146,64,14)]"}`}
+                          >
+                            {session.type === "teaching" ? (
+                              <>
+                                <strong>
+                                  Teaching ·{" "}
+                                  {groupNumbers(session.groupIds, data)}
+                                </strong>
+                                <span className="mt-1 block text-white/85">
+                                  {session.startTime}–{session.endTime} ·
+                                  Africa/Johannesburg
+                                </span>
+                                <span className="mt-1 block text-white/85">
+                                  {session.mainTopicName}:{" "}
+                                  {session.subTopicName} ·{" "}
+                                  {session.instructorName}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <strong>
+                                  Help Session ·{" "}
+                                  {groupNumbers(session.groupIds, data)}
+                                </strong>
+                                <span className="mt-1 block text-white/85">
+                                  {session.startTime}–{session.endTime} ·
+                                  Africa/Johannesburg
+                                </span>
+                                <span className="mt-1 block text-white/85">
+                                  Instructors:{" "}
+                                  {session.instructors
+                                    .map((item) => item.name)
+                                    .join(", ")}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        ))}
+                        {sessions.length === 0 && !holiday && (
+                          <p className="py-2 text-sm text-ink-400">
+                            No scheduled sessions.
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function InstructorTimetableSummary({
+  instructorName,
+  teachingSessionCount,
+  teachingEarningsCents,
+  helpSessionCount,
+  helpEarningsCents,
+  sessions,
+  data,
+}: {
+  instructorName: string;
+  teachingSessionCount: number;
+  teachingEarningsCents: number;
+  helpSessionCount: number;
+  helpEarningsCents: number;
+  sessions: TimetableSession[];
+  data: MasterData;
+}) {
+  const orderedSessions = [...sessions].sort((first, second) =>
+    first.date.localeCompare(second.date),
+  );
+  const totalSessionCount = teachingSessionCount + helpSessionCount;
+  const totalEarningsCents = teachingEarningsCents + helpEarningsCents;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-ink-950/15 bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 bg-paper px-5 py-4">
+        <div>
+          <h4 className="text-lg font-semibold">{instructorName}</h4>
+          <p className="mt-1 text-sm text-ink-600">
+            {totalSessionCount} session{totalSessionCount === 1 ? "" : "s"} ·{" "}
+            {formatCurrency(totalEarningsCents)} total pay
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm font-semibold">
+          <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
+            Teaching: {teachingSessionCount} ·{" "}
+            {formatCurrency(teachingEarningsCents)}
+          </span>
+          <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
+            Help: {helpSessionCount} · {formatCurrency(helpEarningsCents)}
+          </span>
+        </div>
+      </div>
+      <div className="border-t border-ink-950/10 p-5">
+        {orderedSessions.length === 0 ? (
+          <p className="text-sm text-ink-400">No sessions allocated.</p>
+        ) : (
+          <div className="space-y-3">
+            {orderedSessions.map((session) => {
+              const sessionGroupNumbers = groupNumbers(session.groupIds, data);
+              return (
+                <article
+                  key={session.id}
+                  className={`rounded-xl px-4 py-3 text-white ${
+                    session.type === "teaching"
+                      ? "bg-[rgb(22,101,52)]"
+                      : "bg-[rgb(146,64,14)]"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <strong className="block">
+                        {formatDateWithWeekday(session.date)}
+                      </strong>
+                      <span className="mt-1 block text-sm text-white/85">
+                        {session.startTime}–{session.endTime} ·
+                        Africa/Johannesburg
+                      </span>
+                    </div>
+                    <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
+                      {session.type === "teaching"
+                        ? "Teaching Session"
+                        : "Help Session"}
+                    </span>
+                  </div>
+                  {session.type === "teaching" ? (
+                    <p className="mt-3 text-sm text-white/85">
+                      <strong className="text-white">
+                        {sessionGroupNumbers}
+                      </strong>{" "}
+                      · {session.mainTopicName}: {session.subTopicName}
+                    </p>
+                  ) : (
+                    <p className="mt-3 text-sm text-white/85">
+                      <strong className="text-white">
+                        {sessionGroupNumbers}
+                      </strong>
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function GroupTimetableSummary({
+  groupNumber,
+  sessions,
+}: {
+  groupNumber: string;
+  sessions: TimetableSession[];
+}) {
+  const orderedSessions = [...sessions].sort((first, second) =>
+    first.date.localeCompare(second.date),
+  );
+  const teachingSessionCount = sessions.filter(
+    (session) => session.type === "teaching",
+  ).length;
+  const helpSessionCount = sessions.length - teachingSessionCount;
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-ink-950/15 bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 bg-paper px-5 py-4">
+        <div>
+          <h4 className="text-lg font-semibold">{groupNumber}</h4>
+          <p className="mt-1 text-sm text-ink-600">
+            {sessions.length} session{sessions.length === 1 ? "" : "s"} in this
+            timetable
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-sm font-semibold">
+          <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
+            Teaching: {teachingSessionCount}
+          </span>
+          <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
+            Help: {helpSessionCount}
+          </span>
+        </div>
+      </div>
+      <div className="border-t border-ink-950/10 p-5">
+        {orderedSessions.length === 0 ? (
+          <p className="text-sm text-ink-400">No sessions scheduled.</p>
+        ) : (
+          <div className="space-y-3">
+            {orderedSessions.map((session) => (
+              <article
+                key={session.id}
+                className={`rounded-xl px-4 py-3 text-white ${
+                  session.type === "teaching"
+                    ? "bg-[rgb(22,101,52)]"
+                    : "bg-[rgb(146,64,14)]"
+                }`}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <strong className="block">
+                      {formatDateWithWeekday(session.date)}
+                    </strong>
+                    <span className="mt-1 block text-sm text-white/85">
+                      {session.startTime}–{session.endTime} ·
+                      Africa/Johannesburg
+                    </span>
+                  </div>
+                  <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
+                    {session.type === "teaching"
+                      ? "Teaching Session"
+                      : "Help Session"}
+                  </span>
+                </div>
+                {session.type === "teaching" ? (
+                  <p className="mt-3 text-sm text-white/85">
+                    <strong className="text-white">
+                      {session.mainTopicName}: {session.subTopicName}
+                    </strong>{" "}
+                    · Instructor: {session.instructorName}
+                  </p>
+                ) : (
+                  <p className="mt-3 text-sm text-white/85">
+                    <strong className="text-white">Instructors:</strong>{" "}
+                    {session.instructors.map((item) => item.name).join(", ")}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

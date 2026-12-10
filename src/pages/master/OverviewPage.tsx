@@ -120,9 +120,16 @@ export function OverviewPage({
             </h2>
             <p className="mt-2 max-w-xl leading-7 text-white/70">
               Add at least one topic, instructor and group before building a
-              monthly timetable. The timetable-planning module is the next
-              implementation phase.
+              monthly timetable. Planning supports past and future months,
+              holiday resolutions, clash detection and automatic instructor
+              assignment.
             </p>
+            <button
+              onClick={() => onNavigate("planning")}
+              className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-white px-4 text-sm font-semibold text-ink-950 transition hover:bg-emerald-300"
+            >
+              Open Planning
+            </button>
           </div>
           <div className="border-t border-white/10 bg-white/5 p-6 md:border-l md:border-t-0">
             <ul className="space-y-3 text-sm">

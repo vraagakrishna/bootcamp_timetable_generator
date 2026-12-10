@@ -11,12 +11,14 @@ import {
   ToggleChip,
 } from "../../components/ui";
 import { DatePicker } from "../../components/DatePicker";
+import { MonthPicker } from "../../components/MonthPicker";
 import { isReferencedByTimetables } from "../../data/storage";
 import {
   centsToRand,
   createId,
   displayName,
   formatCurrency,
+  formatMonth,
   normalizeName,
   randToCents,
 } from "../../lib/utils";
@@ -36,6 +38,7 @@ import {
 interface InstructorForm {
   id: string | null;
   name: string;
+  startMonth: string;
   teaching: boolean;
   help: boolean;
   teachingRate: string;
@@ -47,7 +50,13 @@ interface InstructorForm {
 
 type InstructorErrors = Partial<
   Record<
-    "name" | "roles" | "teachingRate" | "helpRate" | "subTopics" | "range",
+    | "name"
+    | "startMonth"
+    | "roles"
+    | "teachingRate"
+    | "helpRate"
+    | "subTopics"
+    | "range",
     string
   >
 >;
@@ -55,6 +64,7 @@ type InstructorErrors = Partial<
 const emptyForm = (): InstructorForm => ({
   id: null,
   name: "",
+  startMonth: "",
   teaching: true,
   help: false,
   teachingRate: "",
@@ -117,6 +127,8 @@ export function InstructorsPage({
     }
     if (!form.teaching && !form.help)
       nextErrors.roles = "Select at least one instructor role.";
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(form.startMonth))
+      nextErrors.startMonth = "Choose the instructor start month and year.";
     if (form.teaching && randToCents(form.teachingRate) === null)
       nextErrors.teachingRate = "Enter a valid teaching rate.";
     if (form.help && randToCents(form.helpRate) === null)
@@ -139,6 +151,7 @@ export function InstructorsPage({
     const instructor: Instructor = {
       id: form.id ?? createId("instructor"),
       name: displayName(form.name),
+      startMonth: form.startMonth,
       roles: { teaching: form.teaching, help: form.help },
       teachingRateCents: form.teaching ? randToCents(form.teachingRate) : null,
       helpRateCents: form.help ? randToCents(form.helpRate) : null,
@@ -163,6 +176,7 @@ export function InstructorsPage({
     const editable: InstructorForm = {
       id: instructor.id,
       name: instructor.name,
+      startMonth: instructor.startMonth,
       teaching: instructor.roles.teaching,
       help: instructor.roles.help,
       teachingRate: centsToRand(instructor.teachingRateCents),
@@ -247,7 +261,7 @@ export function InstructorsPage({
     <>
       <PageHeader
         title="Instructors"
-        description="Capture roles, session rates, teaching capabilities and recurring or date-specific availability."
+        description="Capture each instructor’s start month, roles, session rates, teaching capabilities and availability."
       />
 
       <Card className="mb-6 p-5 sm:p-6">
@@ -270,7 +284,7 @@ export function InstructorsPage({
           onSubmit={submit}
           className="mt-6 scroll-mt-24 space-y-6"
         >
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[minmax(165px,1fr)_minmax(215px,1.2fr)_minmax(240px,1.3fr)_minmax(125px,0.65fr)_minmax(125px,0.65fr)]">
             <Field label="Instructor name" error={errors.name}>
               <Input
                 aria-invalid={Boolean(errors.name)}
@@ -279,6 +293,15 @@ export function InstructorsPage({
                   setForm({ ...form, name: event.target.value })
                 }
                 placeholder="Full name"
+              />
+            </Field>
+            <Field label="Start month" error={errors.startMonth}>
+              <MonthPicker
+                ariaLabel="Instructor start month and year"
+                value={form.startMonth}
+                onChange={(startMonth) => setForm({ ...form, startMonth })}
+                ariaInvalid={Boolean(errors.startMonth)}
+                placeholder="Choose month"
               />
             </Field>
             <Field
@@ -290,7 +313,7 @@ export function InstructorsPage({
                 role="group"
                 tabIndex={errors.roles ? -1 : undefined}
                 aria-invalid={Boolean(errors.roles)}
-                className="flex flex-wrap gap-2 pt-0.5"
+                className="flex flex-nowrap gap-2 pt-0.5"
               >
                 <ToggleChip
                   checked={form.teaching}
@@ -308,36 +331,34 @@ export function InstructorsPage({
                 </ToggleChip>
               </div>
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              {form.teaching && (
-                <Field label="Teaching rate (R)" error={errors.teachingRate}>
-                  <Input
-                    aria-invalid={Boolean(errors.teachingRate)}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.teachingRate}
-                    onChange={(event) =>
-                      setForm({ ...form, teachingRate: event.target.value })
-                    }
-                  />
-                </Field>
-              )}
-              {form.help && (
-                <Field label="Help rate (R)" error={errors.helpRate}>
-                  <Input
-                    aria-invalid={Boolean(errors.helpRate)}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.helpRate}
-                    onChange={(event) =>
-                      setForm({ ...form, helpRate: event.target.value })
-                    }
-                  />
-                </Field>
-              )}
-            </div>
+            {form.teaching && (
+              <Field label="Teaching rate (R)" error={errors.teachingRate}>
+                <Input
+                  aria-invalid={Boolean(errors.teachingRate)}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.teachingRate}
+                  onChange={(event) =>
+                    setForm({ ...form, teachingRate: event.target.value })
+                  }
+                />
+              </Field>
+            )}
+            {form.help && (
+              <Field label="Help rate (R)" error={errors.helpRate}>
+                <Input
+                  aria-invalid={Boolean(errors.helpRate)}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.helpRate}
+                  onChange={(event) =>
+                    setForm({ ...form, helpRate: event.target.value })
+                  }
+                />
+              </Field>
+            )}
           </div>
 
           {form.teaching && (
@@ -512,7 +533,11 @@ export function InstructorsPage({
                   </Button>
                 </div>
               </div>
-              <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-paper p-3 text-sm">
+              <div className="mt-4 grid gap-3 rounded-xl bg-paper p-3 text-sm sm:grid-cols-3">
+                <div>
+                  <span className="block text-ink-600">Start month</span>
+                  <strong>{formatMonth(instructor.startMonth)}</strong>
+                </div>
                 <div>
                   <span className="block text-ink-600">Teaching rate</span>
                   <strong>

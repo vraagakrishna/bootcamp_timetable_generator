@@ -21,6 +21,7 @@ interface MonthPickerProps {
   onChange: (value: string) => void;
   ariaLabel: string;
   ariaInvalid?: boolean;
+  placeholder?: string;
   minYear?: number;
   maxYear?: number;
 }
@@ -37,6 +38,7 @@ export function MonthPicker({
   onChange,
   ariaLabel,
   ariaInvalid = false,
+  placeholder = "Select month and year",
   minYear = 2000,
   maxYear = 2100,
 }: MonthPickerProps) {
@@ -74,14 +76,16 @@ export function MonthPicker({
         aria-expanded={open}
         aria-invalid={ariaInvalid}
         onClick={() => setOpen(!open)}
-        className={`flex min-h-11 w-full items-center justify-between rounded-xl border bg-white px-3.5 text-left shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 ${
+        className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border bg-white px-3.5 text-left shadow-sm transition focus:border-leaf-600 focus:ring-2 focus:ring-leaf-100 ${
           ariaInvalid ? "border-red-400" : "border-ink-950/15"
         }`}
       >
-        <span className={selected ? "text-ink-950" : "text-ink-400"}>
+        <span
+          className={`min-w-0 truncate whitespace-nowrap ${selected ? "text-ink-950" : "text-ink-400"}`}
+        >
           {selected
             ? `${months[selected.monthIndex]} ${selected.year}`
-            : "Select month and year"}
+            : placeholder}
         </span>
         <CalendarDays size={18} className="shrink-0 text-ink-600" />
       </button>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
+  CalendarClock,
   CalendarRange,
   ChevronDown,
   Database,
@@ -30,12 +31,19 @@ import { MonthGroupingsPage } from "./pages/master/MonthGroupingsPage";
 import { OverviewPage } from "./pages/master/OverviewPage";
 import { SettingsPage } from "./pages/master/SettingsPage";
 import { TopicsPage } from "./pages/master/TopicsPage";
+import { PlanningPage } from "./pages/planning/PlanningPage";
 import type { MasterData, MasterSection } from "./types";
 
 const overviewNavigation = {
   id: "overview",
   label: "Overview",
   icon: LayoutDashboard,
+} as const;
+
+const planningNavigation = {
+  id: "planning",
+  label: "Planning",
+  icon: CalendarClock,
 } as const;
 
 const masterDataNavigation = [
@@ -59,6 +67,7 @@ const dataNavigation = {
 
 const navigation = [
   overviewNavigation,
+  planningNavigation,
   ...masterDataNavigation,
   dataNavigation,
 ] satisfies Array<{
@@ -207,6 +216,13 @@ function App() {
   };
   const pages: Record<MasterSection, React.ReactNode> = {
     overview: <OverviewPage {...pageProps} onNavigate={navigate} />,
+    planning: (
+      <PlanningPage
+        data={data}
+        notify={notify}
+        setUnsavedChanges={markUnsavedChanges}
+      />
+    ),
     topics: <TopicsPage {...pageProps} />,
     instructors: <InstructorsPage {...pageProps} />,
     groups: <GroupsPage {...pageProps} />,
@@ -258,6 +274,13 @@ function App() {
               className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${section === overviewNavigation.id ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
             >
               <LayoutDashboard size={19} /> {overviewNavigation.label}
+            </button>
+
+            <button
+              onClick={() => navigate(planningNavigation.id)}
+              className={`flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold transition ${section === planningNavigation.id ? "bg-white text-ink-950" : "text-white/70 hover:bg-white/10 hover:text-white"}`}
+            >
+              <CalendarClock size={19} /> {planningNavigation.label}
             </button>
 
             <button

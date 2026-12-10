@@ -150,21 +150,30 @@ export function ToggleChip({
   checked,
   onChange,
   children,
+  disabled = false,
+  ...props
 }: {
   checked: boolean;
   onChange: () => void;
   children: ReactNode;
-}) {
+} & Omit<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  "type" | "onChange" | "children"
+>) {
   return (
     <button
       type="button"
       aria-pressed={checked}
+      disabled={disabled}
       onClick={onChange}
       className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition ${
-        checked
-          ? "border-leaf-600 bg-leaf-100 text-leaf-700"
-          : "border-ink-950/15 bg-white text-ink-600 hover:border-ink-400"
+        disabled
+          ? "cursor-not-allowed border-ink-950/10 bg-ink-950/5 text-ink-400 opacity-70"
+          : checked
+            ? "border-leaf-600 bg-leaf-100 text-leaf-700"
+            : "border-ink-950/15 bg-white text-ink-600 hover:border-ink-400"
       }`}
+      {...props}
     >
       {children}
     </button>

@@ -52,6 +52,11 @@ export function GroupsPage({
   const formRef = useRef<HTMLFormElement>(null);
   const weekendTimetablesEnabled =
     data.settings.weekendTimetablesEnabled === true;
+  const groupsByStartMonth = [...data.groups].sort(
+    (first, second) =>
+      first.startMonth.localeCompare(second.startMonth) ||
+      first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
+  );
 
   const formHasUnsavedChanges =
     JSON.stringify(form) !== JSON.stringify(baseline);
@@ -252,7 +257,7 @@ export function GroupsPage({
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-950/10">
-                {data.groups.map((group) => (
+                {groupsByStartMonth.map((group) => (
                   <tr key={group.id} className="hover:bg-paper">
                     <td className="px-5 py-4 font-semibold">{group.number}</td>
                     <td className="px-5 py-4 text-ink-600">

@@ -48,6 +48,16 @@ export function formatDate(date: string): string {
   }).format(new Date(`${date}T12:00:00`));
 }
 
+export function formatDateWithWeekday(date: string): string {
+  if (!date) return "—";
+  return new Intl.DateTimeFormat("en-ZA", {
+    weekday: "long",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${date}T12:00:00`));
+}
+
 export function formatMonth(month: string): string {
   if (!month) return "—";
   return new Intl.DateTimeFormat("en-ZA", {

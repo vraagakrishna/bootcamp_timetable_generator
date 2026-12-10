@@ -52,6 +52,7 @@ Master data is captured once and changed only when something changes.
 | Field                     | Details                                                                                                                                       |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Name                      | Free text.                                                                                                                                    |
+| Start month               | Required month and year. The instructor cannot be assigned to any teaching or help session before this month.                                 |
 | Role                      | Checkboxes, any combination: **Teaching**, **Help session**. At least one must be ticked.                                                     |
 | Pay per teaching session  | Input appears **only when Teaching is ticked**.                                                                                               |
 | Pay per help session      | Input appears **only when Help session is ticked**.                                                                                           |
@@ -113,14 +114,14 @@ Topic names are shown consistently on every screen and in the final timetable:
 
 Captured for each month being planned (or grouped month, such as December and January). This is what the timetable is generated from.
 
-| Field           | Details                                                                                                                                                                                                                                                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Month           | **Chosen by the user.** Any past or future month can be selected, allowing advance planning and back-testing of previous months. The timetable covers only the selected month. If it belongs to a configured month grouping, selecting any month in that grouping opens and plans the **whole grouped period once**. |
-| Groups          | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data.                                                                                                                                                                              |
-| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.                                                                                                                                                                               |
-| Teaching days   | Defaults to the preferred days from Data Set 1. The user can **change them for this month only**. This does **not** change Data Set 1.                                                                                                                                                                               |
-| Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                                                                                                                                                                                                      |
-| Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                                                                                                                                                                                                      |
+| Field           | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Month           | **Chosen by the user.** Any past or future month can be selected, allowing advance planning and back-testing of previous months. The timetable covers only the selected month. If it belongs to a configured month grouping, selecting any month in that grouping opens and plans the **whole grouped period once**.                                                                                                                                                  |
+| Groups          | **Chip input** of group numbers picked from Data Set 1. Several groups in one record means they are **merged** and share the same data.                                                                                                                                                                                                                                                                                                                               |
+| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.                                                                                                                                                                                                                                                                                                                                |
+| Teaching days   | Defaults to the preferred weekdays from Data Set 1. For this planning period, the user can use recurring weekdays, add individual teaching dates, or combine both. This supports different teaching-day patterns in different weeks without changing Data Set 1. Group Plan changes never rewrite the group's preferred teaching days. Duplicate dates are counted once; Fridays remain reserved for help sessions and weekend dates follow the System Settings rule. |
+| Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                                                                                                                                                                                                                                                                                                                                                       |
+| Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Merged groups.** Put several group numbers in one record as chips (for example Group 1 and Group 2). They attend one shared teaching session, scheduled once and paid once, with one instructor.
 
@@ -165,9 +166,12 @@ Rules:
 
 ### 5.2 Help sessions
 
-- A help session takes place on **the day after each teaching day**. For example, a class on Monday means a help session on Tuesday.
+- A group's **preferred teaching days** define its normal weekly teaching/help pattern throughout the complete planning period. Every Monday-to-Friday date that is not one of that group's preferred teaching weekdays is a help day for that group.
+- This preferred pattern applies from the first date of the planning period. For example, when a group prefers Monday and Wednesday classes and the period starts on Tuesday 1 December, 1 December is automatically a help day even though the preceding Monday is outside the period.
+- A Group Plan teaching date overrides the help requirement for that same group on that date. For example, if Tuesday 1 December is explicitly selected as a teaching date, that group does not also create a help requirement on 1 December.
+- A help session also takes place on **the day after each actual Group Plan teaching day**, unless that following date is another teaching date for the same Group Plan. For example, a class on Monday normally creates a help requirement on Tuesday.
 - **Fridays have no teaching.** There is a help session every Friday for all groups.
-- **Help sessions are shared by all groups.** Each help session is one session for every group, including Fridays. It is scheduled once and paid once.
+- **Help sessions are shared by all groups.** If any group requires help on a date, one shared help session is created. A teaching override suppresses only that group's help requirement; another group can still cause the shared help session to remain. The generated session records and displays every group attending it, while the session is still scheduled once and paid once.
 - Each help session needs the **minimum number of instructors** from the system settings (2, and 3 on Fridays).
 - A Thursday class leads to a Friday help session, which is the same Friday session shared by all groups.
 - On the same day, one group can have a teaching session while another group has a help session.
@@ -177,7 +181,7 @@ Rules:
 | Group pattern        | Teaching | Help sessions |
 | -------------------- | -------- | ------------- |
 | Monday and Wednesday | Mon, Wed | Tue, Thu, Fri |
-| Tuesday and Thursday | Tue, Thu | Wed, Fri      |
+| Tuesday and Thursday | Tue, Thu | Mon, Wed, Fri |
 
 ---
 
@@ -188,20 +192,25 @@ Rules:
 1. No session on a holiday (a single day or any day inside a holiday range).
 2. Nothing is scheduled outside the month being planned. Any date outside the month (or grouped month) is not accepted.
 3. An instructor is never assigned on a day they are not available.
-4. All sessions run 18:00 to 20:00, so an instructor can do **only one session per day** (no clashes). The same instructor can still teach two different groups in the same month.
-5. Only instructors with the Teaching role teach, and only instructors with the Help session role run help sessions.
-6. An instructor only teaches sub topics on their list.
-7. Every teaching session has exactly one instructor.
-8. **One instructor is in charge of a whole sub topic part.** The instructor can only be replaced if they have an issue, and then only for single sessions (see 9.2).
-9. Every help session has at least the required number of instructors (2, and 3 on Fridays).
-10. Every main topic used in a plan is taught through its sub topics. The lesson plan contains sub topics only.
-11. The number of main topics in a month stays within the limit in the system settings.
-12. The total cost for the month does not exceed the monthly budget.
-13. Flagged days are resolved manually before a timetable is generated (see section 7).
+4. An instructor is never assigned to a teaching or help session before their configured start month.
+5. All sessions run 18:00 to 20:00, so an instructor can do **only one session per day** (no clashes). The same instructor can still teach two different groups in the same month.
+6. Only instructors with the Teaching role teach, and only instructors with the Help session role run help sessions.
+7. An instructor only teaches sub topics on their list.
+8. Every teaching session has exactly one instructor.
+9. **One instructor is in charge of a whole sub topic part.** The instructor can only be replaced if they have an issue, and then only for single sessions (see 9.2).
+10. Every help session has at least the required number of instructors (2, and 3 on Fridays).
+11. Every main topic used in a plan is taught through its sub topics. The lesson plan contains sub topics only.
+12. The number of main topics in a month stays within the limit in the system settings.
+13. The total cost for the month does not exceed the monthly budget.
+14. Flagged days are resolved manually before a timetable is generated (see section 7).
 
 ### 6.2 Soft rules (balanced where possible)
 
-1. The cheapest valid timetable is preferred when several are equally good.
+1. Work and total session pay should be distributed as evenly as practical across eligible instructors.
+2. Help-session allocation must consider each instructor's teaching workload first, so instructors who teach more receive fewer help sessions where possible.
+3. Help sessions should rotate between the remaining available instructors instead of repeatedly selecting the cheapest people.
+4. Avoid overworking one instructor when another eligible instructor can take the session.
+5. The budget remains a hard limit. Lower cost is used only to choose between assignments with equally fair workload and pay distribution.
 
 ### 6.3 When no valid timetable exists
 
@@ -260,8 +269,9 @@ If an instructor in charge of a sub topic part is not available on a session day
 
 ## 10. Outputs
 
-- The monthly timetable: each day shows the teaching sessions (group, "Main Topic: Sub Topic", instructor) and the shared help session (instructors).
-- A calendar per group and per instructor (see section 8).
+- The monthly timetable: each day shows the teaching sessions (group, "Main Topic: Sub Topic", instructor) and the shared help session (attending groups and instructors).
+- Instructor timetable summaries followed by group timetable summaries. Each group summary shows only that group's chronological teaching and help sessions as a student-facing view, without duplicating a shared help session or its cost in the generated data.
+- A calendar per group and per instructor (see section 8). Help sessions carry group IDs so all views can filter sessions accurately.
 - Total cost for the month against budget.
 - The number of sessions per instructor for the month.
 - An on-demand JSON timetable for one instructor containing that instructor's sessions across all saved planning periods.
@@ -336,18 +346,26 @@ Pay rates and instructor details are confidential. During early development, use
 
 ## 16. Current Implementation
 
-The master-data application is implemented as a static React, TypeScript, Vite and Tailwind CSS website. It currently includes:
+The application is implemented as a static React, TypeScript, Vite and Tailwind CSS website. It currently includes:
 
 - main topics and globally unique sub topics;
-- instructors, roles, rates, teaching capabilities and availability;
+- instructors, start months, roles, rates, teaching capabilities and availability;
 - groups and preferred teaching days;
 - categorized holidays, pre-filled with the official 2026 South African public holidays;
 - configurable month groupings;
 - system settings, including whether weekend timetables are allowed;
-- automatic persistence under the local storage key `master_data`; and
-- validated `master_data.json` download and upload.
-
-Timetable planning and generation are the next implementation phase.
+- automatic persistence under the local storage key `master_data`;
+- validated `master_data.json` download and upload;
+- past, current and future planning-period selection, including grouped periods;
+- merged-group monthly plans, teaching days, topics and ordered lesson parts;
+- manual move/skip resolution for teaching and help sessions on holidays;
+- deterministic, fair instructor assignment that balances workload and pay within the configured budget;
+- validation and actionable diagnostics for invalid plans, availability issues,
+  insufficient help-session coverage and instructor clashes;
+- generated teaching and shared help-session timetables with cost summaries;
+- separate `timetable_YYYY-MM` or grouped-period local-storage documents with
+  embedded audit history; and
+- JSON download for generated, invalid and unresolved timetable documents.
 
 ### Run locally
 

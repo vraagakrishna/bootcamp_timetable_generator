@@ -143,6 +143,7 @@ Before insertion, trim and compare the proposed name case-insensitively against 
 ### 6.4 Instructor
 
 - ID and name.
+- Required start month stored as `YYYY-MM`; no teaching or help assignment may occur before it.
 - Role flags for teaching and help sessions.
 - Teaching and help-session rates as integer cents, never floating-point currency.
 - Set of teachable subtopic IDs.
@@ -220,7 +221,8 @@ Only one primary plan should exist for a planning-period key in the first versio
 
 - ID.
 - One or more group IDs represented as merged chips.
-- Teaching weekdays for this period.
+- Recurring teaching weekdays for this period.
+- Zero or more individual teaching dates inside this period.
 - Selected main-topic IDs.
 - Ordered lesson-plan parts.
 - Derived programme month for each included group.
@@ -274,6 +276,7 @@ Teaching-specific fields:
 
 Help-specific fields:
 
+- IDs of every group attending the shared help session;
 - IDs of all assigned help instructors and their rate snapshots;
 - sources that caused the help occurrence, while still representing one shared session per date.
 
@@ -306,6 +309,11 @@ Every local-storage load and uploaded file will:
 3. migrate older schema versions sequentially;
 4. validate the migrated result; and
 5. leave the original recoverable if migration fails.
+
+Master-data schema v2 adds the required instructor start month. When loading a
+schema v1 document, existing instructors receive `2000-01` so migration does
+not unexpectedly remove them from historical timetables; the user can then
+replace that compatibility value with each instructor’s actual start month.
 
 Writes should serialize a complete validated snapshot of only the affected document. Use a temporary/previous snapshot key during writes so an interrupted or corrupt write can be recovered, then remove temporary recovery data after a confirmed successful write.
 
@@ -385,13 +393,14 @@ Generation should be split into visible, repeatable stages rather than one opaqu
 
 ### 9.1 Stage 1: validate master data and plan inputs
 
-Check required topics, roles, rates, teachable subtopics, group relationships, teaching weekdays, main-topic limits, budget, and lesson-part totals. Return field-linked errors before attempting generation.
+Check required topics, roles, rates, teachable subtopics, group relationships, recurring or individual teaching dates, main-topic limits, budget, and lesson-part totals. Return field-linked errors before attempting generation.
 
 ### 9.2 Stage 2: derive candidate teaching occurrences
 
 For each independent group-plan record:
 
-- enumerate selected teaching weekdays inside the resolved planning period;
+- enumerate selected recurring teaching weekdays inside the resolved planning period;
+- add individually selected teaching dates from that period;
 - reject Fridays as teaching dates;
 - deduplicate dates;
 - apply merged-group behavior once;
@@ -400,7 +409,9 @@ For each independent group-plan record:
 
 ### 9.3 Stage 3: derive shared help occurrences
 
-Create help dates one day after resolved teaching dates and add every Friday in the planning period. Collapse all help requirements on the same date into one shared help session. Keep source references for explanation, but schedule and pay for only one help session on that date.
+For every group included in a Group Plan, use its master-data preferred teaching weekdays to derive its baseline Monday-to-Friday help dates across the complete planning period. A weekday that is not a preferred teaching weekday is a baseline help date, including dates at the start of the period whose preceding day falls outside the period. A teaching date selected in the Group Plan suppresses the baseline help requirement for that same group on that date without changing its master-data preferences.
+
+Also create a help requirement one day after each resolved Group Plan teaching date unless the following date is another teaching date for that Group Plan. Add every Friday in the planning period. Collapse all group requirements on the same date into one shared help session. A teaching override for one group must not remove a help session still required by another group. Store the deduplicated group IDs on the shared occurrence and generated session so the same timetable can be filtered into a student-facing timetable for one group. Keep source references for explanation, but schedule and pay for only one help session on that date.
 
 Dates outside the selected period are not accepted. A teaching date at the period end that would imply help outside the period needs a defined policy. Recommended interpretation from the README: the outside-period help occurrence is omitted, because nothing may be scheduled outside the period; this should be confirmed as an open product question.
 
@@ -420,6 +431,7 @@ Sort resolved teaching dates within each group plan. Walk the ordered lesson par
 
 For each lesson part, candidate instructors must:
 
+- have started by every session date in the lesson part;
 - have the teaching role;
 - list the required subtopic;
 - be available on every date in the whole part;
@@ -428,24 +440,25 @@ For each lesson part, candidate instructors must:
 
 For each help date, candidates must:
 
+- have started by the help-session date;
 - have the help-session role;
 - be available on that date; and
 - not teach or help elsewhere at that time.
 
-### 9.7 Stage 7: solve hard constraints and optimize cost
+### 9.7 Stage 7: solve hard constraints and balance allocation
 
 Use deterministic backtracking with constraint propagation and branch-and-bound:
 
 - assign the most constrained lesson part/session first;
 - eliminate candidates as clashes are introduced;
 - calculate a lower-bound cost for remaining assignments;
-- prune branches that already exceed the budget or best-known cost;
+- prune branches that cannot remain inside the budget;
 - use stable ID/name ordering to make repeated runs reproducible; and
-- minimize total cost after all hard constraints are satisfied.
+- balance each eligible instructor's total pay and session count after all hard constraints are satisfied.
 
-Help sessions require combinations of two or three instructors depending on weekday settings. Generate valid combinations lazily and prefer cheaper combinations while respecting clashes.
+Help sessions require combinations of two or three instructors depending on weekday settings. Generate valid combinations lazily and rotate them across available instructors. Compare projected total monthly workload first, including teaching sessions already assigned, then earnings and help-session counts before cost. This prevents an instructor with a heavy teaching load from also receiving an unnecessary share of help sessions. The budget remains a hard ceiling, and cost breaks ties only between equally fair allocations.
 
-The expected first-release dataset is small, but run the solver in a Web Worker if benchmarks show noticeable UI blocking. Define a time/operation limit and return the best valid solution found only if optimality status is clearly reported. Preferably, for the initial target size, complete the search and guarantee the cheapest valid timetable.
+The expected first-release dataset is small, but run the solver in a Web Worker if benchmarks show noticeable UI blocking. Define a time/operation limit and return the best valid solution found only if optimality status is clearly reported. Preferably, for the initial target size, complete the search and return the best balanced valid timetable within budget.
 
 ### 9.8 Stage 8: explain success or failure
 
@@ -541,7 +554,16 @@ Colors alone are insufficient. Every event type must also use text labels, icons
 - If the instructor has no assigned sessions, allow a valid export with an empty session list and clearly say that no sessions were found.
 - Clearly distinguish confirmed published sessions from non-published saved sessions and warnings.
 
-### 11.6 Validation and feedback
+### 11.6 Group timetable summary
+
+- Place group timetable summaries directly below the instructor timetable summaries in the generated result.
+- Sort groups by start month and then group number.
+- Show each group's teaching and help session counts and its chronological session list.
+- Teaching entries show the topic, subtopic, and instructor. Help entries show the assigned help instructors.
+- Include only sessions whose stored group IDs contain that group, providing a student-facing view without creating duplicate session or cost records.
+- Provide one Collapse All / Expand All control for the group summaries.
+
+### 11.7 Validation and feedback
 
 - Validate close to the field and summarize blockers at the step/page level.
 - Distinguish hard-rule errors, unresolved flags, and informational warnings.
@@ -605,13 +627,16 @@ Manually verify:
 - programme-month calculation across December/January and leap years;
 - inclusive date ranges and holidays crossing period boundaries;
 - recurring weekday availability and specific ranges;
-- teaching and deduplicated help occurrence derivation;
+- teaching and deduplicated shared-help occurrence derivation;
+- Monday/Wednesday groups producing Tuesday/Thursday/Friday help sessions;
+- Tuesday/Thursday groups producing Monday/Wednesday/Friday help sessions;
+- first-day-of-period help derivation and same-day Group Plan teaching overrides;
 - Friday behavior and end-of-period behavior;
 - holiday move/skip cascades;
 - lesson allocation ordering and totals;
 - merged-group chip behavior;
 - every hard constraint;
-- deterministic cheapest-solution selection by repeating the same inputs;
+- deterministic fair-allocation selection by repeating the same inputs;
 - budget calculations and integer currency;
 - useful unsatisfiable diagnostics;
 - one-session replacements; and
@@ -758,10 +783,10 @@ Exit criterion: every required date is resolved and lesson allocations exactly m
 
 ### Phase 5: constraint solver and diagnostics
 
-- Implement candidate filtering, deterministic assignment, cost optimization, budget constraints, and explanations.
+- Implement candidate filtering, deterministic fair assignment, workload/pay balancing, budget constraints, and explanations.
 - Benchmark the reference dataset and add a Web Worker if needed.
 
-Exit criterion: the reference cases produce valid, deterministic, cheapest known results; invalid cases fail with actionable diagnostics.
+Exit criterion: the reference cases produce valid, deterministic, fairly distributed results within budget; invalid cases fail with actionable diagnostics.
 
 ### Phase 6: review, publish, reports, and changes
 
@@ -789,7 +814,7 @@ The release is complete when:
 - Invalid or unresolved/flagged timetables can be downloaded without losing their status, diagnostics, or audits.
 - One instructor's sessions across all saved periods can be generated on demand as `<instructor_name_with_underscores>_timetable.json` without creating another local-storage record.
 - All README hard rules are enforced or a documented product decision explicitly revises them.
-- A valid timetable is deterministic, within budget, and as cheap as the selected solver guarantee claims.
+- A valid timetable is deterministic, within budget, and balances eligible instructors' workload and total pay as closely as practical.
 - An invalid timetable is not published and has useful diagnostics.
 - Calendars, cost, workload, warnings, and optional change history are available.
 - Published history is protected from later master-data changes.
