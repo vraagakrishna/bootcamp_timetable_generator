@@ -192,12 +192,22 @@ function App() {
       >
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b border-white/10 px-6 py-6">
-            <button onClick={() => navigate("overview")} className="text-left">
-              <span className="block text-xs font-bold uppercase tracking-[0.22em] text-emerald-300">
-                Bootcamp
-              </span>
-              <span className="mt-1 block text-lg font-semibold">
-                Timetable Studio
+            <button
+              onClick={() => navigate("overview")}
+              className="flex items-center gap-3 text-left"
+            >
+              <img
+                src={`${import.meta.env.BASE_URL}bootcamp-timetable-logo.png`}
+                alt=""
+                className="h-11 w-11 shrink-0 object-contain"
+              />
+              <span>
+                <span className="block text-xs font-bold uppercase tracking-[0.22em] text-emerald-300">
+                  Bootcamp
+                </span>
+                <span className="mt-1 block text-lg font-semibold">
+                  Timetable Studio
+                </span>
               </span>
             </button>
             <button
