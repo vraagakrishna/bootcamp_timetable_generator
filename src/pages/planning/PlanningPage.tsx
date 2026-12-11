@@ -1281,6 +1281,36 @@ function sessionTimeLabel(
   return `${session.startTime}–${session.endTime} · ${session.timezone}`;
 }
 
+type PlanningWeek = [string, string[]];
+
+function sessionsByPlanningWeek(
+  sessions: TimetableSession[],
+  weeks: PlanningWeek[],
+) {
+  const sessionsByDate = new Map<string, TimetableSession[]>();
+  sessions.forEach((session) => {
+    sessionsByDate.set(session.date, [
+      ...(sessionsByDate.get(session.date) ?? []),
+      session,
+    ]);
+  });
+  return weeks
+    .map(([weekStart, dates], index) => ({
+      weekStart,
+      weekNumber: index + 1,
+      sessions: dates.flatMap((date) => sessionsByDate.get(date) ?? []),
+    }))
+    .filter((week) => week.sessions.length > 0);
+}
+
+function SessionTypeChip({ type }: { type: TimetableSession["type"] }) {
+  return (
+    <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
+      {type === "teaching" ? "Teaching Session" : "Help Session"}
+    </span>
+  );
+}
+
 function GeneratedResult({
   revision,
   data,
@@ -1295,6 +1325,9 @@ function GeneratedResult({
   const [instructorSummariesCollapsed, setInstructorSummariesCollapsed] =
     useState(false);
   const [groupSummariesCollapsed, setGroupSummariesCollapsed] = useState(false);
+  const [instructorSummaryExpansionKey, setInstructorSummaryExpansionKey] =
+    useState(0);
+  const [groupSummaryExpansionKey, setGroupSummaryExpansionKey] = useState(0);
   const sessionsByDate = new Map<string, typeof revision.sessions>();
   revision.sessions.forEach((session) => {
     sessionsByDate.set(session.date, [
@@ -1440,11 +1473,14 @@ function GeneratedResult({
               variant="secondary"
               aria-expanded={!instructorSummariesCollapsed}
               aria-controls="instructor-timetable-summaries"
-              onClick={() =>
-                setInstructorSummariesCollapsed(
-                  (currentlyCollapsed) => !currentlyCollapsed,
-                )
-              }
+              onClick={() => {
+                if (instructorSummariesCollapsed) {
+                  setInstructorSummaryExpansionKey((current) => current + 1);
+                  setInstructorSummariesCollapsed(false);
+                } else {
+                  setInstructorSummariesCollapsed(true);
+                }
+              }}
             >
               {instructorSummariesCollapsed ? (
                 <>
@@ -1472,7 +1508,8 @@ function GeneratedResult({
                 sessions,
               }) => (
                 <InstructorTimetableSummary
-                  key={instructor.id}
+                  key={`${instructor.id}-${instructorSummaryExpansionKey}`}
+                  summaryId={`instructor-summary-${instructor.id}`}
                   instructorName={instructor.name}
                   teachingSessionCount={teachingSessionCount}
                   teachingEarningsCents={teachingEarningsCents}
@@ -1480,6 +1517,7 @@ function GeneratedResult({
                   helpEarningsCents={helpEarningsCents}
                   sessions={sessions}
                   data={data}
+                  weeks={weeks}
                 />
               ),
             )}
@@ -1498,11 +1536,14 @@ function GeneratedResult({
               variant="secondary"
               aria-expanded={!groupSummariesCollapsed}
               aria-controls="group-timetable-summaries"
-              onClick={() =>
-                setGroupSummariesCollapsed(
-                  (currentlyCollapsed) => !currentlyCollapsed,
-                )
-              }
+              onClick={() => {
+                if (groupSummariesCollapsed) {
+                  setGroupSummaryExpansionKey((current) => current + 1);
+                  setGroupSummariesCollapsed(false);
+                } else {
+                  setGroupSummariesCollapsed(true);
+                }
+              }}
             >
               {groupSummariesCollapsed ? (
                 <>
@@ -1522,9 +1563,11 @@ function GeneratedResult({
           >
             {groupTimetables.map(({ group, sessions }) => (
               <GroupTimetableSummary
-                key={group.id}
+                key={`${group.id}-${groupSummaryExpansionKey}`}
+                summaryId={`group-summary-${group.id}`}
                 groupNumber={group.number}
                 sessions={sessions}
+                weeks={weeks}
               />
             ))}
           </div>
@@ -1537,10 +1580,6 @@ function GeneratedResult({
           <span className="inline-flex items-center gap-2">
             <span className="h-3 w-3 rounded-sm bg-[rgb(146,64,14)]" />
             Help session
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <span className="h-3 w-3 rounded-sm border border-red-300 bg-red-100" />
-            Holiday
           </span>
         </div>
         <div className="mt-5 space-y-5">
@@ -1592,10 +1631,12 @@ function GeneratedResult({
                           >
                             {session.type === "teaching" ? (
                               <>
-                                <strong>
-                                  Teaching ·{" "}
-                                  {groupNumbers(session.groupIds, data)}
-                                </strong>
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <strong>
+                                    {groupNumbers(session.groupIds, data)}
+                                  </strong>
+                                  <SessionTypeChip type={session.type} />
+                                </div>
                                 <span className="mt-1 block text-white/85">
                                   {sessionTimeLabel(session)}
                                 </span>
@@ -1607,10 +1648,12 @@ function GeneratedResult({
                               </>
                             ) : (
                               <>
-                                <strong>
-                                  Help Session ·{" "}
-                                  {groupNumbers(session.groupIds, data)}
-                                </strong>
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <strong>
+                                    {groupNumbers(session.groupIds, data)}
+                                  </strong>
+                                  <SessionTypeChip type={session.type} />
+                                </div>
                                 <span className="mt-1 block text-white/85">
                                   {sessionTimeLabel(session)}
                                 </span>
@@ -1643,6 +1686,7 @@ function GeneratedResult({
 }
 
 function InstructorTimetableSummary({
+  summaryId,
   instructorName,
   teachingSessionCount,
   teachingEarningsCents,
@@ -1650,7 +1694,9 @@ function InstructorTimetableSummary({
   helpEarningsCents,
   sessions,
   data,
+  weeks,
 }: {
+  summaryId: string;
   instructorName: string;
   teachingSessionCount: number;
   teachingEarningsCents: number;
@@ -1658,10 +1704,10 @@ function InstructorTimetableSummary({
   helpEarningsCents: number;
   sessions: TimetableSession[];
   data: MasterData;
+  weeks: PlanningWeek[];
 }) {
-  const orderedSessions = [...sessions].sort((first, second) =>
-    first.date.localeCompare(second.date),
-  );
+  const [collapsed, setCollapsed] = useState(false);
+  const sessionWeeks = sessionsByPlanningWeek(sessions, weeks);
   const totalSessionCount = teachingSessionCount + helpSessionCount;
   const totalEarningsCents = teachingEarningsCents + helpEarningsCents;
 
@@ -1675,64 +1721,100 @@ function InstructorTimetableSummary({
             {formatCurrency(totalEarningsCents)} total pay
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-sm font-semibold">
-          <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
-            Teaching: {teachingSessionCount} ·{" "}
-            {formatCurrency(teachingEarningsCents)}
-          </span>
-          <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
-            Help: {helpSessionCount} · {formatCurrency(helpEarningsCents)}
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
+              Teaching: {teachingSessionCount} ·{" "}
+              {formatCurrency(teachingEarningsCents)}
+            </span>
+            <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
+              Help: {helpSessionCount} · {formatCurrency(helpEarningsCents)}
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            aria-expanded={!collapsed}
+            aria-controls={summaryId}
+            onClick={() => setCollapsed((current) => !current)}
+          >
+            {collapsed ? (
+              <>
+                <ChevronsDown size={18} /> Expand
+              </>
+            ) : (
+              <>
+                <ChevronsUp size={18} /> Collapse
+              </>
+            )}
+          </Button>
         </div>
       </div>
-      <div className="border-t border-ink-950/10 p-5">
-        {orderedSessions.length === 0 ? (
+      <div
+        id={summaryId}
+        hidden={collapsed}
+        className="border-t border-ink-950/10 p-5"
+      >
+        {sessions.length === 0 ? (
           <p className="text-sm text-ink-400">No sessions allocated.</p>
         ) : (
-          <div className="space-y-3">
-            {orderedSessions.map((session) => {
-              const sessionGroupNumbers = groupNumbers(session.groupIds, data);
-              return (
-                <article
-                  key={session.id}
-                  className={`rounded-xl px-4 py-3 text-white ${
-                    session.type === "teaching"
-                      ? "bg-[rgb(22,101,52)]"
-                      : "bg-[rgb(146,64,14)]"
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <strong className="block">
-                        {formatDateWithWeekday(session.date)}
-                      </strong>
-                      <span className="mt-1 block text-sm text-white/85">
-                        {sessionTimeLabel(session)}
-                      </span>
-                    </div>
-                    <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
-                      {session.type === "teaching"
-                        ? "Teaching Session"
-                        : "Help Session"}
-                    </span>
-                  </div>
-                  {session.type === "teaching" ? (
-                    <p className="mt-3 text-sm text-white/85">
-                      <strong className="text-white">
-                        {sessionGroupNumbers}
-                      </strong>{" "}
-                      · {session.mainTopicName}: {session.subTopicName}
-                    </p>
-                  ) : (
-                    <p className="mt-3 text-sm text-white/85">
-                      <strong className="text-white">
-                        {sessionGroupNumbers}
-                      </strong>
-                    </p>
-                  )}
-                </article>
-              );
-            })}
+          <div className="space-y-4">
+            {sessionWeeks.map((week) => (
+              <section
+                key={week.weekStart}
+                className="overflow-hidden rounded-xl border border-ink-950/15"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-ink-950 px-4 py-2.5 text-white">
+                  <h5 className="font-semibold">Week {week.weekNumber}</h5>
+                  <span className="text-sm text-white/70">
+                    Week of {formatDateWithWeekday(week.weekStart)}
+                  </span>
+                </div>
+                <div className="space-y-3 p-3">
+                  {week.sessions.map((session) => {
+                    const sessionGroupNumbers = groupNumbers(
+                      session.groupIds,
+                      data,
+                    );
+                    return (
+                      <article
+                        key={session.id}
+                        className={`rounded-xl px-4 py-3 text-white ${
+                          session.type === "teaching"
+                            ? "bg-[rgb(22,101,52)]"
+                            : "bg-[rgb(146,64,14)]"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <strong className="block">
+                              {formatDateWithWeekday(session.date)}
+                            </strong>
+                            <span className="mt-1 block text-sm text-white/85">
+                              {sessionTimeLabel(session)}
+                            </span>
+                          </div>
+                          <SessionTypeChip type={session.type} />
+                        </div>
+                        {session.type === "teaching" ? (
+                          <p className="mt-3 text-sm text-white/85">
+                            <strong className="text-white">
+                              {sessionGroupNumbers}
+                            </strong>{" "}
+                            · {session.mainTopicName}: {session.subTopicName}
+                          </p>
+                        ) : (
+                          <p className="mt-3 text-sm text-white/85">
+                            <strong className="text-white">
+                              {sessionGroupNumbers}
+                            </strong>
+                          </p>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
         )}
       </div>
@@ -1741,15 +1823,18 @@ function InstructorTimetableSummary({
 }
 
 function GroupTimetableSummary({
+  summaryId,
   groupNumber,
   sessions,
+  weeks,
 }: {
+  summaryId: string;
   groupNumber: string;
   sessions: TimetableSession[];
+  weeks: PlanningWeek[];
 }) {
-  const orderedSessions = [...sessions].sort((first, second) =>
-    first.date.localeCompare(second.date),
-  );
+  const [collapsed, setCollapsed] = useState(false);
+  const sessionWeeks = sessionsByPlanningWeek(sessions, weeks);
   const teachingSessionCount = sessions.filter(
     (session) => session.type === "teaching",
   ).length;
@@ -1765,58 +1850,93 @@ function GroupTimetableSummary({
             timetable
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 text-sm font-semibold">
-          <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
-            Teaching: {teachingSessionCount}
-          </span>
-          <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
-            Help: {helpSessionCount}
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
+              Teaching: {teachingSessionCount}
+            </span>
+            <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
+              Help: {helpSessionCount}
+            </span>
+          </div>
+          <Button
+            variant="secondary"
+            aria-expanded={!collapsed}
+            aria-controls={summaryId}
+            onClick={() => setCollapsed((current) => !current)}
+          >
+            {collapsed ? (
+              <>
+                <ChevronsDown size={18} /> Expand
+              </>
+            ) : (
+              <>
+                <ChevronsUp size={18} /> Collapse
+              </>
+            )}
+          </Button>
         </div>
       </div>
-      <div className="border-t border-ink-950/10 p-5">
-        {orderedSessions.length === 0 ? (
+      <div
+        id={summaryId}
+        hidden={collapsed}
+        className="border-t border-ink-950/10 p-5"
+      >
+        {sessions.length === 0 ? (
           <p className="text-sm text-ink-400">No sessions scheduled.</p>
         ) : (
-          <div className="space-y-3">
-            {orderedSessions.map((session) => (
-              <article
-                key={session.id}
-                className={`rounded-xl px-4 py-3 text-white ${
-                  session.type === "teaching"
-                    ? "bg-[rgb(22,101,52)]"
-                    : "bg-[rgb(146,64,14)]"
-                }`}
+          <div className="space-y-4">
+            {sessionWeeks.map((week) => (
+              <section
+                key={week.weekStart}
+                className="overflow-hidden rounded-xl border border-ink-950/15"
               >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <strong className="block">
-                      {formatDateWithWeekday(session.date)}
-                    </strong>
-                    <span className="mt-1 block text-sm text-white/85">
-                      {sessionTimeLabel(session)}
-                    </span>
-                  </div>
-                  <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
-                    {session.type === "teaching"
-                      ? "Teaching Session"
-                      : "Help Session"}
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-ink-950 px-4 py-2.5 text-white">
+                  <h5 className="font-semibold">Week {week.weekNumber}</h5>
+                  <span className="text-sm text-white/70">
+                    Week of {formatDateWithWeekday(week.weekStart)}
                   </span>
                 </div>
-                {session.type === "teaching" ? (
-                  <p className="mt-3 text-sm text-white/85">
-                    <strong className="text-white">
-                      {session.mainTopicName}: {session.subTopicName}
-                    </strong>{" "}
-                    · Instructor: {session.instructorName}
-                  </p>
-                ) : (
-                  <p className="mt-3 text-sm text-white/85">
-                    <strong className="text-white">Instructors:</strong>{" "}
-                    {session.instructors.map((item) => item.name).join(", ")}
-                  </p>
-                )}
-              </article>
+                <div className="space-y-3 p-3">
+                  {week.sessions.map((session) => (
+                    <article
+                      key={session.id}
+                      className={`rounded-xl px-4 py-3 text-white ${
+                        session.type === "teaching"
+                          ? "bg-[rgb(22,101,52)]"
+                          : "bg-[rgb(146,64,14)]"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <strong className="block">
+                            {formatDateWithWeekday(session.date)}
+                          </strong>
+                          <span className="mt-1 block text-sm text-white/85">
+                            {sessionTimeLabel(session)}
+                          </span>
+                        </div>
+                        <SessionTypeChip type={session.type} />
+                      </div>
+                      {session.type === "teaching" ? (
+                        <p className="mt-3 text-sm text-white/85">
+                          <strong className="text-white">
+                            {session.mainTopicName}: {session.subTopicName}
+                          </strong>{" "}
+                          · Instructor: {session.instructorName}
+                        </p>
+                      ) : (
+                        <p className="mt-3 text-sm text-white/85">
+                          <strong className="text-white">Instructors:</strong>{" "}
+                          {session.instructors
+                            .map((item) => item.name)
+                            .join(", ")}
+                        </p>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
             ))}
           </div>
         )}

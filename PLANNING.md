@@ -546,7 +546,7 @@ Users may move backward, but the application must clearly invalidate dependent s
 
 Show whole-period, per-group, and per-instructor views. For grouped periods, render member months side by side on wide screens and stacked on narrow screens.
 
-Colors alone are insufficient. Every event type must also use text labels, icons/patterns, or borders, and the legend must be accessible. A day can contain both teaching and shared help sessions.
+Colors alone are insufficient. Every session card in the main, instructor, and group timetables must use the same Teaching Session or Help Session chip. The teaching/help legend must be accessible; do not add a generic Holiday key because every holiday date already displays its specific category. A day can contain both teaching and shared help sessions.
 
 ### 11.5 Instructor timetable report
 
@@ -559,6 +559,8 @@ Colors alone are insufficient. Every event type must also use text labels, icons
 ### 11.6 Group timetable summary
 
 - Place group timetable summaries directly below the instructor timetable summaries in the generated result.
+- Divide both instructor and group timetable summaries into the same numbered weekly blocks used by the main timetable.
+- Provide a Collapse/Expand control on every instructor and Group summary in addition to each section's Collapse All/Expand All control.
 - Sort groups by start month and then group number.
 - Show each group's teaching and help session counts and its chronological session list.
 - Teaching entries show the topic, subtopic, and instructor. Help entries show the assigned help instructors.

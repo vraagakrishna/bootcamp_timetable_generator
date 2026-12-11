@@ -269,8 +269,8 @@ If an instructor in charge of a sub topic part is not available on a session day
 
 ## 10. Outputs
 
-- The monthly timetable: each day shows the teaching sessions (group, "Main Topic: Sub Topic", instructor) and the shared help session (attending groups and instructors).
-- Instructor timetable summaries followed by group timetable summaries. Each group summary shows only that group's chronological teaching and help sessions as a student-facing view, without duplicating a shared help session or its cost in the generated data.
+- The monthly timetable: each day shows the teaching sessions (group, "Main Topic: Sub Topic", instructor) and the shared help session (attending groups and instructors). Every session uses the same Teaching Session or Help Session chip; holiday categories shown on holiday dates replace a separate Holiday legend key.
+- Instructor timetable summaries followed by group timetable summaries. Both summary types divide their sessions into the same numbered weekly blocks as the main timetable, provide Collapse/Expand on every instructor or Group, and retain their section-level Collapse All/Expand All control. Each group summary shows only that group's teaching and help sessions as a student-facing view, without duplicating a shared help session or its cost in the generated data.
 - A calendar per group and per instructor (see section 8). Help sessions carry group IDs so all views can filter sessions accurately.
 - Total cost for the month against budget.
 - The number of sessions per instructor for the month.
