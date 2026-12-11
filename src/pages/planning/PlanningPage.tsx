@@ -526,6 +526,7 @@ function GroupPlanEditor({
   const groupErrors = errorsFor([
     "missing_groups",
     "unknown_group",
+    "group_not_started",
     "duplicate_group",
   ]);
   const teachingDayErrors = errorsFor([
@@ -545,11 +546,14 @@ function GroupPlanEditor({
   const weekdays = data.settings.weekendTimetablesEnabled
     ? PLANNING_WEEKDAYS
     : PLANNING_WEEKDAYS.filter((day) => day !== "Saturday" && day !== "Sunday");
-  const groupsByStartMonth = [...data.groups].sort(
-    (first, second) =>
-      first.startMonth.localeCompare(second.startMonth) ||
-      first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
-  );
+  const planningStartMonth = periodStart.slice(0, 7);
+  const groupsByStartMonth = data.groups
+    .filter((group) => group.startMonth <= planningStartMonth)
+    .sort(
+      (first, second) =>
+        first.startMonth.localeCompare(second.startMonth) ||
+        first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
+    );
   const selectedGroups = groupsByStartMonth
     .filter((group) => plan.groupIds.includes(group.id))
     .map((group) => group.number);
@@ -860,6 +864,7 @@ function GroupPlanEditor({
             );
             const eligibleInstructors = data.instructors.filter(
               (instructor) =>
+                instructor.startMonth <= planningStartMonth &&
                 instructor.roles.teaching &&
                 instructor.teachableSubTopicIds.includes(part.subTopicId),
             );

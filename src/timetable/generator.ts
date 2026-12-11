@@ -192,15 +192,23 @@ function validateGroupPlan(
     );
   }
   plan.groupIds.forEach((groupId) => {
-    if (!masterData.groups.some((group) => group.id === groupId)) {
+    const group = masterData.groups.find((item) => item.id === groupId);
+    if (!group) {
       diagnostics.push(
         diagnostic("unknown_group", "A selected group no longer exists.", {
           groupPlanId: plan.id,
         }),
       );
+    } else if (group.startMonth > document.period.startDate.slice(0, 7)) {
+      diagnostics.push(
+        diagnostic(
+          "group_not_started",
+          `${group.number} has not started in this planning period.`,
+          { groupPlanId: plan.id },
+        ),
+      );
     }
     if (usedGroups.has(groupId)) {
-      const group = masterData.groups.find((item) => item.id === groupId);
       diagnostics.push(
         diagnostic(
           "duplicate_group",

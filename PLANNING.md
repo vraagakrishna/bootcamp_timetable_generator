@@ -383,7 +383,7 @@ For grouped periods, selecting either member month opens the same plan. The user
 
 Convert the group start month and selected planning period into an ordered sequence of programme periods, applying all effective month groupings. The start period is programme Month 1. A grouped period advances the count once, not once per calendar month.
 
-The UI should flag groups whose selected period precedes their start month. It should also display when a group is beyond Month 7 but must not delete it automatically. Whether such a group may be deliberately included should be a validation warning rather than a silent exclusion until the product team confirms the rule.
+The Group Plan selector must exclude groups whose start month is after the planning period's start month. Preferred-instructor selectors must apply the same rule to instructors. Generation must also reject stale or imported group references that precede the group's start month. The UI should still display when a group is beyond Month 7 but must not delete it automatically; that separate case remains a validation warning until the product team confirms the rule.
 
 ### 8.3 Timezone rules
 
@@ -835,7 +835,7 @@ The README already lists several open questions. The following consolidated deci
 5. Confirm that two main topics share one ordered sequence of lesson parts.
 6. When a teaching date at the end of the selected period would produce a help date outside the period, confirm that the help occurrence is omitted rather than moved or flagged.
 7. When a holiday occurrence is skipped, confirm that the number of lessons decreases and the lesson plan must be reallocated.
-8. May groups before their start month or after programme Month 7 be included deliberately, or must generation reject them?
+8. May groups after programme Month 7 be included deliberately, or must generation reject them?
 9. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
 10. Define which generated revisions and publication snapshots remain when change tracking is disabled.
 11. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
