@@ -260,6 +260,8 @@ Replacement dates must be inside the selected planning period and must be valida
 
 Keeping immutable generated revisions makes regeneration auditable and prevents a change in master data from silently rewriting a published historical timetable.
 
+The Planning page must also provide a confirmed **Clear Timetable** action for the active planning period. Clearing removes that period's complete stored timetable—including its budget, Group Plans, Holiday Flags, diagnostics, generated sessions, audits, and revision history—and replaces it with a new empty draft without affecting master data or any other planning period.
+
 ### 6.15 Session
 
 Common fields:

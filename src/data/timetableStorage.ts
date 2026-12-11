@@ -109,6 +109,11 @@ export function saveTimetable(
   return saved;
 }
 
+export function clearTimetable(period: PlanningPeriod): TimetableDocument {
+  localStorage.removeItem(timetableStorageKey(period));
+  return createTimetableDocument(period);
+}
+
 export function downloadTimetable(timetable: TimetableDocument): void {
   const blob = new Blob([JSON.stringify(timetable, null, 2)], {
     type: "application/json",

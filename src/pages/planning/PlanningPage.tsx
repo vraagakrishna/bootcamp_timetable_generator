@@ -25,6 +25,7 @@ import {
   ToggleChip,
 } from "../../components/ui";
 import {
+  clearTimetable,
   createTimetableDocument,
   downloadTimetable,
   loadTimetable,
@@ -261,6 +262,19 @@ export function PlanningPage({
     notify("Timetable downloaded. Remember to also download master_data.json.");
   };
 
+  const clearCurrentTimetable = () => {
+    const confirmed = window.confirm(
+      `Clear the ${timetable.period.label} timetable? This cannot be undone.`,
+    );
+    if (!confirmed) return;
+
+    const cleared = clearTimetable(timetable.period);
+    setTimetable(cleared);
+    setCollapsedGroupPlanIds(new Set());
+    setDirty(false);
+    notify(`${cleared.storageKey} was cleared.`);
+  };
+
   const updateFlags = (
     occurrenceIds: string[],
     update: Partial<Pick<TimetableFlag, "decision" | "replacementDate">>,
@@ -283,6 +297,9 @@ export function PlanningPage({
         description="Build a monthly or grouped-period plan, resolve holiday flags, and generate a fair, clash-free instructor allocation without exceeding the budget."
         action={
           <div className="flex flex-wrap gap-2">
+            <Button variant="danger" onClick={clearCurrentTimetable}>
+              <Trash2 size={18} /> Clear Timetable
+            </Button>
             <Button variant="secondary" onClick={downloadCurrent}>
               <Download size={18} /> Download JSON
             </Button>
