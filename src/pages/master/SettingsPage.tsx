@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Clock3, SlidersHorizontal } from "lucide-react";
 import { Button, Card, Field, Input, PageHeader } from "../../components/ui";
-import { WEEKDAYS, type SystemSettings, type Weekday } from "../../types";
+import {
+  DEFAULT_SESSION_TIMEZONE,
+  WEEKDAYS,
+  type SystemSettings,
+  type Weekday,
+} from "../../types";
 import {
   focusFirstInvalidField,
   useUnsavedChanges,
@@ -127,7 +132,7 @@ export function SettingsPage({
             </Field>
             <Field label="Timezone">
               <div className="flex min-h-11 items-center rounded-xl border border-ink-950/10 bg-paper px-3.5 text-sm font-medium text-ink-800">
-                Africa/Johannesburg (UTC+02:00)
+                {DEFAULT_SESSION_TIMEZONE}
               </div>
             </Field>
           </div>

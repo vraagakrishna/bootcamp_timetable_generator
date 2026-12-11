@@ -1253,6 +1253,12 @@ function groupNumbers(groupIds: string[], data: MasterData): string {
   ].join(", ");
 }
 
+function sessionTimeLabel(
+  session: Pick<TimetableSession, "startTime" | "endTime" | "timezone">,
+): string {
+  return `${session.startTime}–${session.endTime} · ${session.timezone}`;
+}
+
 function GeneratedResult({
   revision,
   data,
@@ -1569,8 +1575,7 @@ function GeneratedResult({
                                   {groupNumbers(session.groupIds, data)}
                                 </strong>
                                 <span className="mt-1 block text-white/85">
-                                  {session.startTime}–{session.endTime} ·
-                                  Africa/Johannesburg
+                                  {sessionTimeLabel(session)}
                                 </span>
                                 <span className="mt-1 block text-white/85">
                                   {session.mainTopicName}:{" "}
@@ -1585,8 +1590,7 @@ function GeneratedResult({
                                   {groupNumbers(session.groupIds, data)}
                                 </strong>
                                 <span className="mt-1 block text-white/85">
-                                  {session.startTime}–{session.endTime} ·
-                                  Africa/Johannesburg
+                                  {sessionTimeLabel(session)}
                                 </span>
                                 <span className="mt-1 block text-white/85">
                                   Instructors:{" "}
@@ -1681,8 +1685,7 @@ function InstructorTimetableSummary({
                         {formatDateWithWeekday(session.date)}
                       </strong>
                       <span className="mt-1 block text-sm text-white/85">
-                        {session.startTime}–{session.endTime} ·
-                        Africa/Johannesburg
+                        {sessionTimeLabel(session)}
                       </span>
                     </div>
                     <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">
@@ -1769,8 +1772,7 @@ function GroupTimetableSummary({
                       {formatDateWithWeekday(session.date)}
                     </strong>
                     <span className="mt-1 block text-sm text-white/85">
-                      {session.startTime}–{session.endTime} ·
-                      Africa/Johannesburg
+                      {sessionTimeLabel(session)}
                     </span>
                   </div>
                   <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold text-white">

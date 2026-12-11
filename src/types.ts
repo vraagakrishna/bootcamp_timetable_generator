@@ -10,6 +10,8 @@ export const WEEKDAYS = [
 
 export type Weekday = (typeof WEEKDAYS)[number];
 
+export const DEFAULT_SESSION_TIMEZONE = "Africa/Johannesburg";
+
 export const HOLIDAY_CATEGORIES = [
   "Public holiday",
   "Festive holiday",
@@ -153,7 +155,7 @@ export interface TeachingSession {
   date: string;
   startTime: string;
   endTime: string;
-  timezone: "Africa/Johannesburg";
+  timezone: string;
   groupPlanId: string;
   groupIds: string[];
   mainTopicId: string;
@@ -172,7 +174,7 @@ export interface HelpSession {
   date: string;
   startTime: string;
   endTime: string;
-  timezone: "Africa/Johannesburg";
+  timezone: string;
   groupIds: string[];
   instructorIds: string[];
   instructors: Array<{
