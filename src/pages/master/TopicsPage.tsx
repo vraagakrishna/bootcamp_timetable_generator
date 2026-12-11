@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { isReferencedByTimetables } from "../../data/storage";
+import { isTopicReferencedByActiveTimetables } from "../../data/storage";
 import { createId, displayName, normalizeName } from "../../lib/utils";
 import {
   Button,
@@ -130,7 +130,7 @@ export function TopicsPage({
       (id) =>
         data.instructors.some((instructor) =>
           instructor.teachableSubTopicIds.includes(id),
-        ) || isReferencedByTimetables(id),
+        ) || isTopicReferencedByActiveTimetables(id),
     );
     if (removedSubTopicIsReferenced) {
       subTopicErrors.push(
@@ -199,7 +199,7 @@ export function TopicsPage({
       (data.instructors.some((instructor) =>
         instructor.teachableSubTopicIds.includes(subTopic.id!),
       ) ||
-        isReferencedByTimetables(subTopic.id))
+        isTopicReferencedByActiveTimetables(subTopic.id))
     ) {
       setErrors({
         ...errors,
@@ -233,8 +233,8 @@ export function TopicsPage({
     );
     if (
       isUsed ||
-      isReferencedByTimetables(id) ||
-      subTopicIds.some(isReferencedByTimetables)
+      isTopicReferencedByActiveTimetables(id) ||
+      subTopicIds.some(isTopicReferencedByActiveTimetables)
     ) {
       return notify(
         "This main topic is referenced and cannot be deleted.",

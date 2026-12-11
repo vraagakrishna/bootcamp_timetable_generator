@@ -61,7 +61,7 @@ export function createDefaultMasterData(): MasterData {
         Saturday: 0,
         Sunday: 0,
       },
-      trackTimetableChanges: true,
+      trackTimetableChanges: false,
       currency: "ZAR",
     },
   };

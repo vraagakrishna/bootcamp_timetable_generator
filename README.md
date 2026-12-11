@@ -98,7 +98,7 @@ Groups are **never removed automatically**, even after their 7 months are finish
 | Show instructor pay               | Yes/no setting, defaulting to **No**. Rates and the maximum budget still constrain generation, but pay totals are hidden from the generated timetable header and instructor summaries when off. |
 | Main topics per month             | Configurable minimum and maximum number of Main Topics a Group can have in one month. The confirmed defaults are minimum **1** and maximum **2**.                                               |
 | Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                                         |
-| Track timetable changes           | On/off switch (see section 9.3).                                                                                                                                                                |
+| Track timetable changes           | On/off switch (see section 9.3), defaulting to **Off**. When off, regenerating replaces previous revisions and removes the existing audit history.                                              |
 
 ### 3.8 Display Formatting
 
@@ -129,6 +129,8 @@ Captured for each month being planned (or grouped month, such as December and Ja
 ### 4.2 Lesson Plan (month divided into sub topics)
 
 The month is **divided into sub topics**. The main topic is never taught as it is. The lesson plan is built from sub topics only.
+
+The Ordered Lesson Plan does not repeat a separate Main Topic input. Its Sub Topic selector includes Sub Topics from every Main Topic selected for the month and displays each option as **"Main Topic: Sub Topic"**, which identifies the parent topic without duplicating the field.
 
 **Example.** In November 2026, Development is the main topic for Group 5. The lesson plan for Group 5 is made of Development sub topics, such as Python, Java and SQL, in the order they will be taught.
 
@@ -164,6 +166,7 @@ Rules:
 
 - Each group has a teaching session on each of its teaching days for that month.
 - Each teaching session has **one instructor**: the instructor in charge of that sub topic part, unless a one-session replacement is recorded (see 9.2).
+- If no master-data instructor can teach a lesson part, the user can select a separate **timetable-only instructor**. This assignment applies only to that timetable and does not add the sub topic to the instructor's master-data capabilities. The instructor must still have the Teaching role and rate, have started, be available, and pass clash and budget validation.
 
 ### 5.2 Help sessions
 
@@ -265,6 +268,8 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A published timetable **can be changed**.
 - When the "Track timetable changes" setting is **on**, each change is recorded (who changed what, and when).
 - The setting is **configurable**. When it is **off**, only the **final updated timetable** is shown. No record of the changes is kept.
+- A timetable must keep its current generated result in the `revisions` collection because that is where generated sessions are stored. With tracking off, regeneration replaces that collection with only the new current result and clears the timetable's audit entries; older revisions are not retained.
+- Historical generated revisions do not block deletion of a Main Topic or Sub Topic. Deletion is blocked only while the Topic or Sub Topic is referenced by a current Group Plan or another required master-data relationship.
 
 ---
 

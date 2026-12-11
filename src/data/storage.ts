@@ -1,6 +1,6 @@
 import { createDefaultMasterData } from "./defaults";
 import { masterDataSchema } from "./schema";
-import type { MasterData } from "../types";
+import type { MasterData, TimetableDocument } from "../types";
 
 export const MASTER_DATA_KEY = "master_data";
 const LEGACY_INSTRUCTOR_START_MONTH = "2000-01";
@@ -111,6 +111,35 @@ export function isReferencedByTimetables(id: string): boolean {
     if (!key?.startsWith("timetable_")) continue;
     const value = localStorage.getItem(key);
     if (value?.includes(id)) return true;
+  }
+  return false;
+}
+
+export function isTopicReferencedByActiveTimetables(id: string): boolean {
+  for (let index = 0; index < localStorage.length; index += 1) {
+    const key = localStorage.key(index);
+    if (!key?.startsWith("timetable_")) continue;
+    const value = localStorage.getItem(key);
+    if (!value) continue;
+    try {
+      const timetable = JSON.parse(value) as Partial<TimetableDocument>;
+      if (
+        timetable.documentType !== "timetable" ||
+        !Array.isArray(timetable.groupPlans)
+      ) {
+        continue;
+      }
+      const isReferenced = timetable.groupPlans.some(
+        (plan) =>
+          plan.mainTopicIds.includes(id) ||
+          plan.lessonParts.some(
+            (part) => part.mainTopicId === id || part.subTopicId === id,
+          ),
+      );
+      if (isReferenced) return true;
+    } catch {
+      // An invalid timetable cannot provide a reliable active reference.
+    }
   }
   return false;
 }

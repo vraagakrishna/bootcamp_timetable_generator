@@ -116,6 +116,7 @@ export interface LessonPlanPart {
   subTopicId: string;
   lessons: number;
   preferredInstructorId: string | null;
+  timetableInstructorId: string | null;
 }
 
 export interface TimetableGroupPlan {

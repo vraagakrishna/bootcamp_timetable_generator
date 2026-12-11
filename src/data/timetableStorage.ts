@@ -72,6 +72,10 @@ export function loadTimetable(
         teachingDates: Array.isArray(plan.teachingDates)
           ? plan.teachingDates
           : [],
+        lessonParts: plan.lessonParts.map((part) => ({
+          ...part,
+          timetableInstructorId: part.timetableInstructorId ?? null,
+        })),
       })),
       revisions: parsed.revisions.map((revision) => ({
         ...revision,
@@ -98,12 +102,15 @@ export function saveTimetable(
   document: TimetableDocument,
   action: TimetableAuditEntry["action"],
   summary: string,
+  recordAudit = true,
 ): TimetableDocument {
   const saved: TimetableDocument = {
     ...document,
     storageKey: timetableStorageKey(document.period),
     metadata: { ...document.metadata, updatedAt: new Date().toISOString() },
-    audits: [...document.audits, audit(action, summary)],
+    audits: recordAudit
+      ? [...document.audits, audit(action, summary)]
+      : document.audits,
   };
   localStorage.setItem(saved.storageKey, JSON.stringify(saved));
   return saved;

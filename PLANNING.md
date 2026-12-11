@@ -160,7 +160,7 @@ Role-dependent fields must be rejected or cleared consistently when a role is re
 
 Groups are not automatically removed after seven programme months. Programme-month calculation is derived for the selected period using month-grouping rules.
 
-There is no archiving feature. Deletion is permanent and must be blocked while a master record is referenced by another master record or timetable, unless the user first removes those references.
+There is no archiving feature. Deletion is permanent and must be blocked while a master record is referenced by another master record or an active timetable plan, unless the user first removes those references. Topic and Sub Topic references found only in generated revision history do not block deletion.
 
 ### 6.6 Holiday
 
@@ -440,6 +440,8 @@ For each lesson part, candidate instructors must:
 
 The selected instructor remains in charge of the whole lesson part. If they have not started, are unavailable, or have a simultaneous assignment on an individual session date, retain them as the primary instructor and create an unresolved replacement flag for only that session. Generation remains blocked until every such flag has a valid replacement instructor who has started, can teach the Sub Topic, is available, and is not double-booked on that date. Do not replace the primary instructor for the whole part merely because one or more sessions require replacements.
 
+When no instructor's master-data capabilities include a lesson part's Sub Topic, show a separate timetable-only instructor selector. This is distinct from Preferred Instructor and stores the selection only in the planning period's lesson part. It must not update the instructor's master-data capabilities. The selected instructor may bypass the Sub Topic capability check for this timetable only, but must still have the Teaching role and rate, have started, be available for the assigned dates, avoid clashes, and remain within budget.
+
 For each help date, candidates must:
 
 - have started by the help-session date;
@@ -543,6 +545,8 @@ Use a guided sequence with persistent status:
 Users may move backward, but the application must clearly invalidate dependent steps when an earlier choice changes.
 
 While allocating lesson parts, every Sub Topic selector must provide an inline **Add Sub Topic** action for its selected Main Topic. The new name is required and must be unique across all Sub Topics using the same normalized comparison as the Topics master page. A successful addition writes the Sub Topic to `master_data`, immediately selects it in that lesson part, and marks the timetable draft as changed. An unfinished inline addition participates in the page's unsaved-change protection.
+
+Do not repeat a Main Topic selector inside each ordered lesson part. Populate one Sub Topic selector from all Main Topics selected for the Group Plan, label every option as `Main Topic: Sub Topic`, and derive both stored IDs from the selected Sub Topic.
 
 ### 11.4 Calendar behavior
 

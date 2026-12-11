@@ -350,6 +350,35 @@ function validateGroupPlan(
         ),
       );
     }
+    if (part.timetableInstructorId) {
+      const timetableInstructor = masterData.instructors.find(
+        (instructor) => instructor.id === part.timetableInstructorId,
+      );
+      if (!timetableInstructor) {
+        diagnostics.push(
+          diagnostic(
+            "unknown_timetable_instructor",
+            "The timetable-only instructor no longer exists.",
+            { groupPlanId: plan.id, lessonPartId: part.id },
+          ),
+        );
+      } else if (
+        !timetableInstructor.roles.teaching ||
+        timetableInstructor.teachingRateCents === null
+      ) {
+        diagnostics.push(
+          diagnostic(
+            "invalid_timetable_instructor",
+            `${timetableInstructor.name} does not have the Teaching role and rate.`,
+            {
+              groupPlanId: plan.id,
+              lessonPartId: part.id,
+              instructorId: timetableInstructor.id,
+            },
+          ),
+        );
+      }
+    }
   });
   if (document.budgetCents <= 0) {
     diagnostics.push(
@@ -756,15 +785,21 @@ function buildPartAssignments(
     plan.lessonParts.forEach((part) => {
       const occurrences = dates.slice(offset, offset + part.lessons);
       offset += part.lessons;
-      let candidates = masterData.instructors.filter(
-        (instructor) =>
+      let candidates = masterData.instructors.filter((instructor) => {
+        const hasTimetableOverride = Boolean(part.timetableInstructorId);
+        const isSelectedOverride = instructor.id === part.timetableInstructorId;
+        return (
           instructor.roles.teaching &&
-          instructor.teachableSubTopicIds.includes(part.subTopicId) &&
+          instructor.teachingRateCents !== null &&
+          (hasTimetableOverride
+            ? isSelectedOverride
+            : instructor.teachableSubTopicIds.includes(part.subTopicId)) &&
           occurrences.every(
             (occurrence) => !isUnavailable(instructor, occurrence.date),
-          ),
-      );
-      if (part.preferredInstructorId) {
+          )
+        );
+      });
+      if (part.preferredInstructorId && !part.timetableInstructorId) {
         candidates = candidates.filter(
           (instructor) => instructor.id === part.preferredInstructorId,
         );
@@ -781,27 +816,29 @@ function buildPartAssignments(
         const subTopic = topic?.subTopics.find(
           (item) => item.id === part.subTopicId,
         );
-        const preferredInstructor = part.preferredInstructorId
+        const selectedInstructorId =
+          part.timetableInstructorId ?? part.preferredInstructorId;
+        const selectedInstructor = selectedInstructorId
           ? masterData.instructors.find(
-              (instructor) => instructor.id === part.preferredInstructorId,
+              (instructor) => instructor.id === selectedInstructorId,
             )
           : undefined;
         const blockedByStartMonth =
-          preferredInstructor &&
+          selectedInstructor &&
           occurrences.some(
             (occurrence) =>
-              occurrence.date.slice(0, 7) < preferredInstructor.startMonth,
+              occurrence.date.slice(0, 7) < selectedInstructor.startMonth,
           );
         diagnostics.push(
           diagnostic(
             "no_teaching_instructor",
             blockedByStartMonth
-              ? `${preferredInstructor.name} starts in ${preferredInstructor.startMonth} and cannot be assigned to earlier sessions in this lesson block.`
-              : `${part.preferredInstructorId ? "The selected instructor cannot" : "No instructor can"} teach ${topic?.name ?? "the topic"}: ${subTopic?.name ?? "the sub topic"} on every date in its lesson block.`,
+              ? `${selectedInstructor.name} starts in ${selectedInstructor.startMonth} and cannot be assigned to earlier sessions in this lesson block.`
+              : `${selectedInstructorId ? "The selected instructor cannot cover" : "No instructor can teach"} ${topic?.name ?? "the topic"}: ${subTopic?.name ?? "the sub topic"} on every date in its lesson block.`,
             {
               groupPlanId: plan.id,
               lessonPartId: part.id,
-              instructorId: preferredInstructor?.id,
+              instructorId: selectedInstructor?.id,
             },
           ),
         );
@@ -1169,11 +1206,19 @@ export function generateTimetable(
   document: TimetableDocument;
   revision: TimetableRevision | null;
 } {
-  const analysis = analyseTimetable(document, masterData);
+  const workingDocument = masterData.settings.trackTimetableChanges
+    ? document
+    : {
+        ...document,
+        revisions: [],
+        currentRevisionId: null,
+        audits: [],
+      };
+  const analysis = analyseTimetable(workingDocument, masterData);
   if (analysis.diagnostics.length > 0) {
     return {
       document: {
-        ...document,
+        ...workingDocument,
         status: "draft",
         flags: analysis.flags,
         diagnostics: analysis.diagnostics,
@@ -1182,11 +1227,11 @@ export function generateTimetable(
       revision: null,
     };
   }
-  const solved = createSessions(document, masterData, analysis);
+  const solved = createSessions(workingDocument, masterData, analysis);
   if (!solved.revision) {
     return {
       document: {
-        ...document,
+        ...workingDocument,
         status: "draft",
         flags: analysis.flags,
         diagnostics: solved.diagnostics,
@@ -1197,11 +1242,11 @@ export function generateTimetable(
   }
   return {
     document: {
-      ...document,
+      ...workingDocument,
       status: "generated",
       flags: analysis.flags,
       diagnostics: [],
-      revisions: [...document.revisions, solved.revision],
+      revisions: [...workingDocument.revisions, solved.revision],
       currentRevisionId: solved.revision.id,
     },
     revision: solved.revision,

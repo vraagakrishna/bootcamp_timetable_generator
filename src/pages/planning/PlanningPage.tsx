@@ -103,6 +103,7 @@ function blankLessonPart(
     subTopicId: topic?.subTopics[0]?.id ?? "",
     lessons: 1,
     preferredInstructorId: null,
+    timetableInstructorId: null,
   };
 }
 
@@ -225,6 +226,7 @@ export function PlanningPage({
       success
         ? `Generated revision ${result.revision!.revisionNumber}.`
         : `Generation stopped with ${result.document.diagnostics.length} issue(s).`,
+      data.settings.trackTimetableChanges,
     );
     setTimetable(saved);
     if (!success) {
@@ -649,6 +651,7 @@ function GroupPlanEditor({
       if (!lessonPart) return;
       lessonPart.subTopicId = subTopic.id;
       lessonPart.preferredInstructorId = null;
+      lessonPart.timetableInstructorId = null;
     });
     onSubTopicDraftChange(part.id, false);
     setSubTopicDraft(null);
@@ -983,55 +986,43 @@ function GroupPlanEditor({
                 instructor.roles.teaching &&
                 instructor.teachableSubTopicIds.includes(part.subTopicId),
             );
-            const mainTopicErrors = errorsFor(
-              ["invalid_lesson_topic"],
+            const timetableOnlyInstructors = data.instructors.filter(
+              (instructor) =>
+                instructor.startMonth <= planningStartMonth &&
+                instructor.roles.teaching,
+            );
+            const subTopicErrors = errorsFor(
+              ["invalid_lesson_topic", "invalid_subtopic"],
               part.id,
             );
-            const subTopicErrors = errorsFor(["invalid_subtopic"], part.id);
             const lessonErrors = [
               ...errorsFor(["invalid_lesson_count"], part.id),
               ...(index === 0 ? lessonTotalErrors : []),
             ];
-            const instructorErrors = errorsFor(
-              ["unknown_instructor", "no_teaching_instructor"],
+            const preferredInstructorErrors = errorsFor(
+              ["unknown_instructor"],
               part.id,
             );
+            const timetableInstructorErrors = errorsFor(
+              [
+                "unknown_timetable_instructor",
+                "invalid_timetable_instructor",
+                "no_teaching_instructor",
+              ],
+              part.id,
+            );
+            const showTimetableInstructor =
+              eligibleInstructors.length === 0 ||
+              Boolean(part.timetableInstructorId) ||
+              timetableInstructorErrors.length > 0;
             return (
               <div
                 key={part.id}
-                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(10rem,0.7fr)_minmax(0,1fr)_auto] md:items-start"
+                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_minmax(0,1.5fr)_minmax(10rem,0.7fr)_minmax(0,1fr)_auto] md:items-start"
               >
                 <span className="pb-3 text-center text-sm font-bold text-ink-400">
                   {index + 1}
                 </span>
-                <Field label="Main topic" error={mainTopicErrors}>
-                  <Select
-                    aria-invalid={mainTopicErrors.length > 0}
-                    value={part.mainTopicId}
-                    onChange={(event) =>
-                      onUpdate((draft) => {
-                        const item = draft.lessonParts.find(
-                          (lesson) => lesson.id === part.id,
-                        );
-                        if (!item) return;
-                        item.mainTopicId = event.target.value;
-                        item.subTopicId =
-                          data.mainTopics.find(
-                            (mainTopic) => mainTopic.id === event.target.value,
-                          )?.subTopics[0]?.id ?? "";
-                        item.preferredInstructorId = null;
-                      })
-                    }
-                  >
-                    {data.mainTopics
-                      .filter((item) => plan.mainTopicIds.includes(item.id))
-                      .map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </Select>
-                </Field>
                 <Field label="Sub topic" error={subTopicErrors}>
                   <Select
                     aria-invalid={subTopicErrors.length > 0}
@@ -1042,17 +1033,33 @@ function GroupPlanEditor({
                           (lesson) => lesson.id === part.id,
                         );
                         if (item) {
+                          const selectedTopic = data.mainTopics.find(
+                            (mainTopic) =>
+                              plan.mainTopicIds.includes(mainTopic.id) &&
+                              mainTopic.subTopics.some(
+                                (subTopic) =>
+                                  subTopic.id === event.target.value,
+                              ),
+                          );
+                          item.mainTopicId = selectedTopic?.id ?? "";
                           item.subTopicId = event.target.value;
                           item.preferredInstructorId = null;
+                          item.timetableInstructorId = null;
                         }
                       })
                     }
                   >
-                    {topic?.subTopics.map((subTopic) => (
-                      <option key={subTopic.id} value={subTopic.id}>
-                        {topic.name}: {subTopic.name}
-                      </option>
-                    ))}
+                    {data.mainTopics
+                      .filter((mainTopic) =>
+                        plan.mainTopicIds.includes(mainTopic.id),
+                      )
+                      .flatMap((mainTopic) =>
+                        mainTopic.subTopics.map((subTopic) => (
+                          <option key={subTopic.id} value={subTopic.id}>
+                            {mainTopic.name}: {subTopic.name}
+                          </option>
+                        )),
+                      )}
                   </Select>
                   <Button
                     variant="ghost"
@@ -1079,18 +1086,25 @@ function GroupPlanEditor({
                     }
                   />
                 </Field>
-                <Field label="Preferred instructor" error={instructorErrors}>
+                <Field
+                  label="Preferred instructor"
+                  error={preferredInstructorErrors}
+                >
                   <Select
-                    aria-invalid={instructorErrors.length > 0}
+                    aria-invalid={preferredInstructorErrors.length > 0}
                     value={part.preferredInstructorId ?? ""}
                     onChange={(event) =>
                       onUpdate((draft) => {
                         const item = draft.lessonParts.find(
                           (lesson) => lesson.id === part.id,
                         );
-                        if (item)
+                        if (item) {
                           item.preferredInstructorId =
                             event.target.value || null;
+                          if (item.preferredInstructorId) {
+                            item.timetableInstructorId = null;
+                          }
+                        }
                       })
                     }
                   >
@@ -1120,10 +1134,45 @@ function GroupPlanEditor({
                 >
                   <Trash2 size={18} />
                 </Button>
+                {showTimetableInstructor && (
+                  <div className="md:col-start-2 md:col-end-5">
+                    <Field
+                      label="Timetable-only instructor"
+                      hint="Assigns this lesson part only. Master data is not changed."
+                      error={timetableInstructorErrors}
+                    >
+                      <Select
+                        aria-invalid={timetableInstructorErrors.length > 0}
+                        value={part.timetableInstructorId ?? ""}
+                        onChange={(event) =>
+                          onUpdate((draft) => {
+                            const item = draft.lessonParts.find(
+                              (lesson) => lesson.id === part.id,
+                            );
+                            if (!item) return;
+                            item.timetableInstructorId =
+                              event.target.value || null;
+                            if (item.timetableInstructorId) {
+                              item.preferredInstructorId = null;
+                            }
+                          })
+                        }
+                      >
+                        <option value="">Choose an instructor</option>
+                        {timetableOnlyInstructors.map((instructor) => (
+                          <option key={instructor.id} value={instructor.id}>
+                            {instructor.name} · starts{" "}
+                            {formatMonth(instructor.startMonth)}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
+                )}
                 {subTopicDraft?.partId === part.id && (
                   <div
                     ref={subTopicEditorRef}
-                    className="rounded-xl border border-leaf-200 bg-white p-3 md:col-start-3 md:col-end-7"
+                    className="rounded-xl border border-leaf-200 bg-white p-3 md:col-start-2 md:col-end-6"
                   >
                     <p className="mb-2 text-sm font-semibold text-ink-800">
                       Add a Sub Topic under {topic?.name ?? "the Main Topic"}
