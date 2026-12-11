@@ -176,6 +176,47 @@ export function SettingsPage({
         </Card>
 
         <Card className="p-5 sm:p-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold">
+                Show instructor pay in generated timetables
+              </h2>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
+                The generator still uses instructor rates and the maximum budget
+                when pay amounts are hidden.
+              </p>
+            </div>
+            <div
+              className="inline-flex w-fit rounded-xl border border-ink-950/15 bg-paper p-1"
+              aria-label="Show instructor pay in generated timetables"
+            >
+              {[true, false].map((enabled) => (
+                <button
+                  key={String(enabled)}
+                  type="button"
+                  aria-pressed={
+                    settings.showInstructorPayInTimetable === enabled
+                  }
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      showInstructorPayInTimetable: enabled,
+                    })
+                  }
+                  className={`min-w-20 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                    settings.showInstructorPayInTimetable === enabled
+                      ? "bg-ink-950 text-white shadow-sm"
+                      : "text-ink-600 hover:text-ink-950"
+                  }`}
+                >
+                  {enabled ? "Yes" : "No"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Card>
+
+        <Card className="p-5 sm:p-6">
           <div className="flex items-center gap-3">
             <div className="rounded-xl bg-leaf-100 p-2.5 text-leaf-700">
               <SlidersHorizontal size={22} />

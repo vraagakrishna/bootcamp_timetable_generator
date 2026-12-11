@@ -49,6 +49,7 @@ export function createDefaultMasterData(): MasterData {
       sessionStart: "18:00",
       sessionEnd: "20:00",
       weekendTimetablesEnabled: false,
+      showInstructorPayInTimetable: false,
       minMainTopics: 1,
       maxMainTopics: 2,
       helpInstructorsByWeekday: {

@@ -113,6 +113,7 @@ export const masterDataSchema = z
       sessionStart: z.string().regex(/^\d{2}:\d{2}$/),
       sessionEnd: z.string().regex(/^\d{2}:\d{2}$/),
       weekendTimetablesEnabled: z.boolean().default(false),
+      showInstructorPayInTimetable: z.boolean().default(false),
       minMainTopics: z.number().int().min(1),
       maxMainTopics: z.number().int().min(1),
       helpInstructorsByWeekday: z.object({

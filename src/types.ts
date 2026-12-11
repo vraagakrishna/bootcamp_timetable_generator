@@ -77,6 +77,7 @@ export interface SystemSettings {
   sessionStart: string;
   sessionEnd: string;
   weekendTimetablesEnabled: boolean;
+  showInstructorPayInTimetable: boolean;
   minMainTopics: number;
   maxMainTopics: number;
   helpInstructorsByWeekday: Record<Weekday, number>;

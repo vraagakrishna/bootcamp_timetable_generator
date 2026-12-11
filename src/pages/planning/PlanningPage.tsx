@@ -1446,8 +1446,14 @@ function GeneratedResult({
               <h2 className="text-xl font-semibold">Generated Timetable</h2>
               <p className="text-sm text-ink-600">
                 Revision {revision.revisionNumber} · {revision.sessions.length}{" "}
-                sessions · {formatCurrency(revision.totalCostCents)} of{" "}
-                {formatCurrency(timetable.budgetCents)}
+                sessions
+                {data.settings.showInstructorPayInTimetable && (
+                  <>
+                    {" "}
+                    · {formatCurrency(revision.totalCostCents)} of{" "}
+                    {formatCurrency(timetable.budgetCents)}
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1518,6 +1524,7 @@ function GeneratedResult({
                   sessions={sessions}
                   data={data}
                   weeks={weeks}
+                  showPayAmounts={data.settings.showInstructorPayInTimetable}
                 />
               ),
             )}
@@ -1695,6 +1702,7 @@ function InstructorTimetableSummary({
   sessions,
   data,
   weeks,
+  showPayAmounts,
 }: {
   summaryId: string;
   instructorName: string;
@@ -1705,6 +1713,7 @@ function InstructorTimetableSummary({
   sessions: TimetableSession[];
   data: MasterData;
   weeks: PlanningWeek[];
+  showPayAmounts: boolean;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const sessionWeeks = sessionsByPlanningWeek(sessions, weeks);
@@ -1717,18 +1726,23 @@ function InstructorTimetableSummary({
         <div>
           <h4 className="text-lg font-semibold">{instructorName}</h4>
           <p className="mt-1 text-sm text-ink-600">
-            {totalSessionCount} session{totalSessionCount === 1 ? "" : "s"} ·{" "}
-            {formatCurrency(totalEarningsCents)} total pay
+            {totalSessionCount} session{totalSessionCount === 1 ? "" : "s"}
+            {showPayAmounts && (
+              <> · {formatCurrency(totalEarningsCents)} total pay</>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2 text-sm font-semibold">
           <div className="flex flex-wrap gap-2">
             <span className="rounded-full bg-green-50 px-3 py-1.5 text-[rgb(22,101,52)]">
-              Teaching: {teachingSessionCount} ·{" "}
-              {formatCurrency(teachingEarningsCents)}
+              Teaching: {teachingSessionCount}
+              {showPayAmounts && (
+                <> · {formatCurrency(teachingEarningsCents)}</>
+              )}
             </span>
             <span className="rounded-full bg-orange-50 px-3 py-1.5 text-[rgb(146,64,14)]">
-              Help: {helpSessionCount} · {formatCurrency(helpEarningsCents)}
+              Help: {helpSessionCount}
+              {showPayAmounts && <> · {formatCurrency(helpEarningsCents)}</>}
             </span>
           </div>
           <Button

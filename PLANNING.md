@@ -187,6 +187,7 @@ The implementation must define whether groupings are recurring every year or con
 
 - Required session start and end times, with the end later than the start, displayed in the Africa/Johannesburg (UTC+02:00) timezone.
 - Weekend timetables enabled/disabled, defaulting to disabled. When disabled, timetable-related weekday choices and date inputs exclude Saturday and Sunday; holiday dates remain unrestricted because a holiday may validly fall on a weekend.
+- Show instructor pay in generated timetables, defaulting to disabled. Disabling this is display-only: instructor rates and the maximum budget still participate in generation, while the generated timetable header and instructor summaries omit all pay amounts.
 - Minimum and maximum main topics per plan.
 - Required help instructors by weekday.
 - Change tracking enabled/disabled.

@@ -91,13 +91,14 @@ Groups are **never removed automatically**, even after their 7 months are finish
 
 ### 3.7 System Settings
 
-| Setting                           | Details                                                                                                                                                                           |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session time                      | Default 18:00 to 20:00 in the **Africa/Johannesburg (UTC+02:00)** timezone. Start and end are required, and the end must be later than the start.                                 |
-| Weekend timetables                | Yes/no setting, defaulting to **No**. When off, Saturday and Sunday are excluded from timetable-related weekday choices and calendar inputs. Holidays may still fall on weekends. |
-| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2.                                         |
-| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                           |
-| Track timetable changes           | On/off switch (see section 9.3).                                                                                                                                                  |
+| Setting                           | Details                                                                                                                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session time                      | Default 18:00 to 20:00 in the **Africa/Johannesburg (UTC+02:00)** timezone. Start and end are required, and the end must be later than the start.                                               |
+| Weekend timetables                | Yes/no setting, defaulting to **No**. When off, Saturday and Sunday are excluded from timetable-related weekday choices and calendar inputs. Holidays may still fall on weekends.               |
+| Show instructor pay               | Yes/no setting, defaulting to **No**. Rates and the maximum budget still constrain generation, but pay totals are hidden from the generated timetable header and instructor summaries when off. |
+| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2.                                                       |
+| Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                                         |
+| Track timetable changes           | On/off switch (see section 9.3).                                                                                                                                                                |
 
 ### 3.8 Display Formatting
 
