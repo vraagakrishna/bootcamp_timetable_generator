@@ -132,6 +132,8 @@ The month is **divided into sub topics**. The main topic is never taught as it i
 
 The Ordered Lesson Plan does not repeat a separate Main Topic input. Its Sub Topic selector includes Sub Topics from every Main Topic selected for the month and displays each option as **"Main Topic: Sub Topic"**, which identifies the parent topic without duplicating the field.
 
+Each Sub Topic may appear only once in a Group Plan's Ordered Lesson Plan. A Sub Topic selected in another lesson part remains visible but disabled, and a new lesson part starts with the first unused Sub Topic.
+
 **Example.** In November 2026, Development is the main topic for Group 5. The lesson plan for Group 5 is made of Development sub topics, such as Python, Java and SQL, in the order they will be taught.
 
 The order of the steps matters:

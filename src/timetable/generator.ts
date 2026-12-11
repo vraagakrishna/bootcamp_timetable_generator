@@ -303,6 +303,7 @@ function validateGroupPlan(
       }),
     );
   }
+  const seenLessonSubTopicIds = new Set<string>();
   plan.lessonParts.forEach((part) => {
     const topic = masterData.mainTopics.find(
       (item) => item.id === part.mainTopicId,
@@ -326,6 +327,18 @@ function validateGroupPlan(
           { groupPlanId: plan.id, lessonPartId: part.id },
         ),
       );
+    }
+    if (subTopic) {
+      if (seenLessonSubTopicIds.has(subTopic.id)) {
+        diagnostics.push(
+          diagnostic(
+            "duplicate_lesson_subtopic",
+            "Choose each Sub Topic only once in an Ordered Lesson Plan.",
+            { groupPlanId: plan.id, lessonPartId: part.id },
+          ),
+        );
+      }
+      seenLessonSubTopicIds.add(subTopic.id);
     }
     if (!Number.isInteger(part.lessons) || part.lessons < 1) {
       diagnostics.push(

@@ -94,13 +94,21 @@ function blankLessonPart(
   plan: TimetableGroupPlan,
   data: MasterData,
 ): LessonPlanPart {
-  const topic = data.mainTopics.find((item) =>
-    plan.mainTopicIds.includes(item.id),
+  const usedSubTopicIds = new Set(
+    plan.lessonParts.map((part) => part.subTopicId),
+  );
+  const topic = data.mainTopics.find(
+    (item) =>
+      plan.mainTopicIds.includes(item.id) &&
+      item.subTopics.some((subTopic) => !usedSubTopicIds.has(subTopic.id)),
+  );
+  const subTopic = topic?.subTopics.find(
+    (item) => !usedSubTopicIds.has(item.id),
   );
   return {
     id: createId("lesson_part"),
     mainTopicId: topic?.id ?? "",
-    subTopicId: topic?.subTopics[0]?.id ?? "",
+    subTopicId: subTopic?.id ?? "",
     lessons: 1,
     preferredInstructorId: null,
     timetableInstructorId: null,
@@ -689,9 +697,16 @@ function GroupPlanEditor({
   ]
     .filter(Boolean)
     .join(" · ");
-  const selectedTopics = data.mainTopics
-    .filter((topic) => plan.mainTopicIds.includes(topic.id))
-    .map((topic) => topic.name);
+  const selectedTopicRecords = data.mainTopics.filter((topic) =>
+    plan.mainTopicIds.includes(topic.id),
+  );
+  const selectedTopics = selectedTopicRecords.map((topic) => topic.name);
+  const usedSubTopicIds = new Set(
+    plan.lessonParts.map((part) => part.subTopicId),
+  );
+  const hasUnusedSubTopics = selectedTopicRecords.some((topic) =>
+    topic.subTopics.some((subTopic) => !usedSubTopicIds.has(subTopic.id)),
+  );
   const summaryItems = [
     {
       label: "Groups",
@@ -962,7 +977,7 @@ function GroupPlanEditor({
           </div>
           <Button
             variant="secondary"
-            disabled={plan.mainTopicIds.length === 0}
+            disabled={plan.mainTopicIds.length === 0 || !hasUnusedSubTopics}
             aria-invalid={missingLessonPlanErrors.length > 0}
             onClick={() =>
               onUpdate((draft) => {
@@ -992,8 +1007,17 @@ function GroupPlanEditor({
                 instructor.roles.teaching,
             );
             const subTopicErrors = errorsFor(
-              ["invalid_lesson_topic", "invalid_subtopic"],
+              [
+                "invalid_lesson_topic",
+                "invalid_subtopic",
+                "duplicate_lesson_subtopic",
+              ],
               part.id,
+            );
+            const subTopicIdsUsedByOtherParts = new Set(
+              plan.lessonParts
+                .filter((lessonPart) => lessonPart.id !== part.id)
+                .map((lessonPart) => lessonPart.subTopicId),
             );
             const lessonErrors = [
               ...errorsFor(["invalid_lesson_count"], part.id),
@@ -1055,7 +1079,13 @@ function GroupPlanEditor({
                       )
                       .flatMap((mainTopic) =>
                         mainTopic.subTopics.map((subTopic) => (
-                          <option key={subTopic.id} value={subTopic.id}>
+                          <option
+                            key={subTopic.id}
+                            value={subTopic.id}
+                            disabled={subTopicIdsUsedByOtherParts.has(
+                              subTopic.id,
+                            )}
+                          >
                             {mainTopic.name}: {subTopic.name}
                           </option>
                         )),

@@ -548,6 +548,8 @@ While allocating lesson parts, every Sub Topic selector must provide an inline *
 
 Do not repeat a Main Topic selector inside each ordered lesson part. Populate one Sub Topic selector from all Main Topics selected for the Group Plan, label every option as `Main Topic: Sub Topic`, and derive both stored IDs from the selected Sub Topic.
 
+Within one Group Plan, a Sub Topic can be selected for only one ordered lesson part. Keep already-selected options visible but disabled in the other selectors, initialize new parts with the first unused option, disable adding another part when no unused option remains, and validate persisted data so duplicates cannot reach generation.
+
 ### 11.4 Calendar behavior
 
 Show whole-period, per-group, and per-instructor views. For grouped periods, render member months side by side on wide screens and stacked on narrow screens.
