@@ -393,7 +393,7 @@ Generation should be split into visible, repeatable stages rather than one opaqu
 
 ### 9.1 Stage 1: validate master data and plan inputs
 
-Check required topics, roles, rates, teachable subtopics, group relationships, recurring or individual teaching dates, main-topic limits, budget, and lesson-part totals. Return field-linked errors before attempting generation.
+Check required topics, roles, rates, teachable subtopics, group relationships, recurring or individual teaching dates, main-topic limits, budget, and lesson-part totals. Keep the consolidated “Issues to Fix” summary, show every field-linked message directly beneath its relevant Planning control, expand a collapsed Group Plan when it contains an error, and scroll to and focus the first invalid control after a failed generation attempt.
 
 ### 9.2 Stage 2: derive candidate teaching occurrences
 

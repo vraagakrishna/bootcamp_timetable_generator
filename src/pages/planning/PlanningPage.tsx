@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -17,6 +17,7 @@ import {
   Card,
   EmptyState,
   Field,
+  FieldError,
   Input,
   Notice,
   PageHeader,
@@ -51,11 +52,12 @@ import type {
   LessonPlanPart,
   MasterData,
   TimetableDocument,
+  TimetableDiagnostic,
   TimetableFlag,
   TimetableGroupPlan,
   TimetableSession,
 } from "../../types";
-import { useUnsavedChanges } from "../master/shared";
+import { focusFirstInvalidField, useUnsavedChanges } from "../master/shared";
 
 interface PlanningPageProps {
   data: MasterData;
@@ -100,6 +102,19 @@ function blankLessonPart(
   };
 }
 
+function diagnosticMessages(
+  diagnostics: TimetableDiagnostic[],
+  codes: string[],
+): string[] {
+  return [
+    ...new Set(
+      diagnostics
+        .filter((item) => codes.includes(item.code))
+        .map((item) => item.message),
+    ),
+  ];
+}
+
 export function PlanningPage({
   data,
   notify,
@@ -113,6 +128,7 @@ export function PlanningPage({
     Set<string>
   >(() => new Set());
   const [dirty, setDirty] = useState(false);
+  const planningFormRef = useRef<HTMLFormElement>(null);
   useUnsavedChanges(dirty, setUnsavedChanges);
 
   const analysis = useMemo(
@@ -125,6 +141,13 @@ export function PlanningPage({
   const allGroupPlansCollapsed =
     timetable.groupPlans.length > 0 &&
     timetable.groupPlans.every((plan) => collapsedGroupPlanIds.has(plan.id));
+  const budgetErrors = diagnosticMessages(timetable.diagnostics, [
+    "missing_budget",
+    "budget_exceeded",
+  ]);
+  const groupPlanErrors = diagnosticMessages(timetable.diagnostics, [
+    "missing_group_plans",
+  ]);
 
   const replaceTimetable = (mutate: (draft: TimetableDocument) => void) => {
     const draft = structuredClone(timetable);
@@ -194,6 +217,18 @@ export function PlanningPage({
         : `Generation stopped with ${result.document.diagnostics.length} issue(s).`,
     );
     setTimetable(saved);
+    if (!success) {
+      const invalidPlanIds = new Set(
+        saved.diagnostics
+          .map((item) => item.groupPlanId)
+          .filter((id): id is string => Boolean(id)),
+      );
+      setCollapsedGroupPlanIds((current) => {
+        const next = new Set(current);
+        invalidPlanIds.forEach((id) => next.delete(id));
+        return next;
+      });
+    }
     setDirty(false);
     notify(
       success
@@ -201,13 +236,17 @@ export function PlanningPage({
         : "Timetable could not be generated. Review every flagged issue.",
       success ? "success" : "error",
     );
-    window.requestAnimationFrame(() => {
-      const target = success
-        ? window.document.getElementById("generated-timetable")
-        : (window.document.getElementById("holiday-flags") ??
-          window.document.getElementById("timetable-diagnostics"));
-      target?.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    if (success) {
+      window.requestAnimationFrame(() => {
+        window.document
+          .getElementById("generated-timetable")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    } else {
+      window.requestAnimationFrame(() =>
+        focusFirstInvalidField(planningFormRef),
+      );
+    }
   };
 
   const downloadCurrent = () => {
@@ -237,7 +276,7 @@ export function PlanningPage({
   };
 
   return (
-    <>
+    <form ref={planningFormRef} onSubmit={(event) => event.preventDefault()}>
       <PageHeader
         eyebrow="Planning"
         title="Generate Timetable"
@@ -275,11 +314,12 @@ export function PlanningPage({
             </strong>
             <span className="text-sm text-ink-600">{timetable.storageKey}</span>
           </div>
-          <Field label="Maximum budget (ZAR)">
+          <Field label="Maximum budget (ZAR)" error={budgetErrors}>
             <Input
               type="number"
               min="0"
               step="0.01"
+              aria-invalid={budgetErrors.length > 0}
               value={(timetable.budgetCents / 100).toString()}
               onChange={(event) =>
                 replaceTimetable((draft) => {
@@ -338,6 +378,9 @@ export function PlanningPage({
               periodStart={timetable.period.startDate}
               periodEnd={timetable.period.endDate}
               lessonCount={analysis.lessonCounts[plan.id] ?? 0}
+              diagnostics={timetable.diagnostics.filter(
+                (item) => item.groupPlanId === plan.id,
+              )}
               isCollapsed={collapsedGroupPlanIds.has(plan.id)}
               groupIdsAssignedToOtherPlans={
                 new Set(
@@ -374,6 +417,7 @@ export function PlanningPage({
         <Button
           variant="secondary"
           className="mt-5"
+          aria-invalid={groupPlanErrors.length > 0}
           onClick={() =>
             replaceTimetable((draft) => {
               draft.groupPlans.push(blankGroupPlan());
@@ -382,12 +426,14 @@ export function PlanningPage({
         >
           <Plus size={18} /> Add Group Plan
         </Button>
+        <FieldError messages={groupPlanErrors} />
       </Card>
 
       <HolidayFlags
         flags={analysis.flags}
         timetable={timetable}
         data={data}
+        diagnostics={timetable.diagnostics}
         onUpdate={updateFlags}
       />
 
@@ -421,7 +467,7 @@ export function PlanningPage({
           </EmptyState>
         </div>
       )}
-    </>
+    </form>
   );
 }
 
@@ -432,6 +478,7 @@ function GroupPlanEditor({
   periodStart,
   periodEnd,
   lessonCount,
+  diagnostics,
   isCollapsed,
   groupIdsAssignedToOtherPlans,
   onToggleCollapsed,
@@ -444,6 +491,7 @@ function GroupPlanEditor({
   periodStart: string;
   periodEnd: string;
   lessonCount: number;
+  diagnostics: TimetableDiagnostic[];
   isCollapsed: boolean;
   groupIdsAssignedToOtherPlans: Set<string>;
   onToggleCollapsed: () => void;
@@ -451,6 +499,28 @@ function GroupPlanEditor({
   onRemove: () => void;
 }) {
   const [individualTeachingDate, setIndividualTeachingDate] = useState("");
+  const errorsFor = (codes: string[], lessonPartId?: string) =>
+    diagnosticMessages(
+      diagnostics.filter((item) =>
+        lessonPartId ? item.lessonPartId === lessonPartId : !item.lessonPartId,
+      ),
+      codes,
+    );
+  const groupErrors = errorsFor([
+    "missing_groups",
+    "unknown_group",
+    "duplicate_group",
+  ]);
+  const teachingDayErrors = errorsFor([
+    "missing_teaching_days",
+    "friday_teaching",
+    "weekend_disabled",
+    "teaching_date_outside_period",
+    "duplicate_teaching_date",
+  ]);
+  const topicErrors = errorsFor(["topic_limit"]);
+  const missingLessonPlanErrors = errorsFor(["missing_lesson_plan"]);
+  const lessonTotalErrors = errorsFor(["lesson_total_mismatch"]);
   const allocated = plan.lessonParts.reduce(
     (total, part) => total + Number(part.lessons || 0),
     0,
@@ -583,8 +653,13 @@ function GroupPlanEditor({
           <Field
             label="Groups"
             hint="Select several groups to merge their sessions."
+            error={groupErrors}
           >
-            <div className="flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2">
+            <div
+              tabIndex={groupErrors.length > 0 ? -1 : undefined}
+              aria-invalid={groupErrors.length > 0}
+              className="flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2 focus:border-leaf-600 focus:outline-none focus:ring-2 focus:ring-leaf-100 aria-[invalid=true]:border-red-400"
+            >
               {groupsByStartMonth.map((group) => (
                 <ToggleChip
                   key={group.id}
@@ -613,6 +688,7 @@ function GroupPlanEditor({
           <Field
             label="Teaching days"
             hint="Choose recurring weekdays, individual dates, or both. Friday is reserved for help sessions."
+            error={teachingDayErrors}
           >
             <span className="mb-1.5 block text-sm font-medium text-ink-600">
               Recurring weekdays
@@ -648,6 +724,7 @@ function GroupPlanEditor({
                 max={periodEnd}
                 disabledWeekdays={[5]}
                 disableWeekends={!data.settings.weekendTimetablesEnabled}
+                ariaInvalid={teachingDayErrors.length > 0}
               />
               <Button
                 variant="secondary"
@@ -703,8 +780,13 @@ function GroupPlanEditor({
         <Field
           label="Main topics"
           hint={`Choose ${data.settings.minMainTopics}–${data.settings.maxMainTopics} topics.`}
+          error={topicErrors}
         >
-          <div className="mt-1 flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2">
+          <div
+            tabIndex={topicErrors.length > 0 ? -1 : undefined}
+            aria-invalid={topicErrors.length > 0}
+            className="mt-1 flex min-h-11 flex-wrap gap-2 rounded-xl border border-ink-950/15 bg-paper p-2 focus:border-leaf-600 focus:outline-none focus:ring-2 focus:ring-leaf-100 aria-[invalid=true]:border-red-400"
+          >
             {data.mainTopics.map((topic) => (
               <ToggleChip
                 key={topic.id}
@@ -742,6 +824,7 @@ function GroupPlanEditor({
           <Button
             variant="secondary"
             disabled={plan.mainTopicIds.length === 0}
+            aria-invalid={missingLessonPlanErrors.length > 0}
             onClick={() =>
               onUpdate((draft) => {
                 draft.lessonParts.push(blankLessonPart(draft, data));
@@ -751,6 +834,7 @@ function GroupPlanEditor({
             <Plus size={18} /> Add Lesson Part
           </Button>
         </div>
+        <FieldError messages={missingLessonPlanErrors} />
 
         <div className="mt-4 space-y-3">
           {plan.lessonParts.map((part, index) => {
@@ -762,16 +846,30 @@ function GroupPlanEditor({
                 instructor.roles.teaching &&
                 instructor.teachableSubTopicIds.includes(part.subTopicId),
             );
+            const mainTopicErrors = errorsFor(
+              ["invalid_lesson_topic"],
+              part.id,
+            );
+            const subTopicErrors = errorsFor(["invalid_subtopic"], part.id);
+            const lessonErrors = [
+              ...errorsFor(["invalid_lesson_count"], part.id),
+              ...(index === 0 ? lessonTotalErrors : []),
+            ];
+            const instructorErrors = errorsFor(
+              ["unknown_instructor", "no_teaching_instructor"],
+              part.id,
+            );
             return (
               <div
                 key={part.id}
-                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_1fr_1fr_7rem_1fr_auto] md:items-end"
+                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,1fr)_minmax(10rem,0.7fr)_minmax(0,1fr)_auto] md:items-start"
               >
                 <span className="pb-3 text-center text-sm font-bold text-ink-400">
                   {index + 1}
                 </span>
-                <Field label="Main topic">
+                <Field label="Main topic" error={mainTopicErrors}>
                   <Select
+                    aria-invalid={mainTopicErrors.length > 0}
                     value={part.mainTopicId}
                     onChange={(event) =>
                       onUpdate((draft) => {
@@ -797,8 +895,9 @@ function GroupPlanEditor({
                       ))}
                   </Select>
                 </Field>
-                <Field label="Sub topic">
+                <Field label="Sub topic" error={subTopicErrors}>
                   <Select
+                    aria-invalid={subTopicErrors.length > 0}
                     value={part.subTopicId}
                     onChange={(event) =>
                       onUpdate((draft) => {
@@ -819,10 +918,11 @@ function GroupPlanEditor({
                     ))}
                   </Select>
                 </Field>
-                <Field label="Lessons">
+                <Field label="Lessons" error={lessonErrors}>
                   <Input
                     type="number"
                     min="1"
+                    aria-invalid={lessonErrors.length > 0}
                     value={part.lessons}
                     onChange={(event) =>
                       onUpdate((draft) => {
@@ -834,8 +934,9 @@ function GroupPlanEditor({
                     }
                   />
                 </Field>
-                <Field label="Preferred instructor">
+                <Field label="Preferred instructor" error={instructorErrors}>
                   <Select
+                    aria-invalid={instructorErrors.length > 0}
                     value={part.preferredInstructorId ?? ""}
                     onChange={(event) =>
                       onUpdate((draft) => {
@@ -859,6 +960,7 @@ function GroupPlanEditor({
                 </Field>
                 <Button
                   variant="ghost"
+                  className="md:mt-[1.625rem]"
                   aria-label={`Remove lesson part ${index + 1}`}
                   onClick={() =>
                     onUpdate((draft) => {
@@ -883,11 +985,13 @@ function HolidayFlags({
   flags,
   timetable,
   data,
+  diagnostics,
   onUpdate,
 }: {
   flags: TimetableFlag[];
   timetable: TimetableDocument;
   data: MasterData;
+  diagnostics: TimetableDiagnostic[];
   onUpdate: (
     occurrenceIds: string[],
     update: Partial<Pick<TimetableFlag, "decision" | "replacementDate">>,
@@ -926,6 +1030,29 @@ function HolidayFlags({
       </div>
       <div className="mt-5 space-y-4">
         {holidayGroups.map(({ key, holiday, flags: holidayFlags }) => {
+          const errorsForFlag = (flag: TimetableFlag) =>
+            diagnostics.filter(
+              (item) =>
+                !item.groupPlanId &&
+                ((["unresolved_holiday", "missing_replacement"].includes(
+                  item.code,
+                ) &&
+                  item.date === flag.originalDate) ||
+                  ([
+                    "replacement_outside_period",
+                    "friday_teaching",
+                    "weekend_disabled",
+                    "replacement_on_holiday",
+                  ].includes(item.code) &&
+                    item.date === flag.replacementDate)),
+            );
+          const holidayErrors = [
+            ...new Set(
+              holidayFlags.flatMap((flag) =>
+                errorsForFlag(flag).map((item) => item.message),
+              ),
+            ),
+          ];
           const decisions = new Set(holidayFlags.map((flag) => flag.decision));
           const bulkDecision =
             decisions.size === 1 ? holidayFlags[0].decision : "mixed";
@@ -959,8 +1086,12 @@ function HolidayFlags({
                       : ""}
                   </p>
                 </div>
-                <Field label="Apply to all affected sessions">
+                <Field
+                  label="Apply to all affected sessions"
+                  error={holidayErrors}
+                >
                   <Select
+                    aria-invalid={holidayErrors.length > 0}
                     value={bulkDecision}
                     onChange={(event) => {
                       const decision = event.target
@@ -985,69 +1116,88 @@ function HolidayFlags({
                 </Field>
               </div>
 
-              <details className="mt-4 border-t border-amber-200 pt-4">
+              <details
+                open={holidayErrors.length > 0 || undefined}
+                className="mt-4 border-t border-amber-200 pt-4"
+              >
                 <summary className="cursor-pointer font-semibold text-amber-900">
                   Review or override individual sessions
                 </summary>
                 <div className="mt-3 space-y-3">
-                  {holidayFlags.map((flag) => (
-                    <div
-                      key={flag.occurrenceId}
-                      className="grid gap-4 rounded-xl border border-amber-200 bg-white p-4 md:grid-cols-[1fr_12rem_minmax(220px,0.7fr)] md:items-end"
-                    >
-                      <div>
-                        <span className="text-sm font-bold uppercase text-amber-800">
-                          {flag.sessionType} session
-                        </span>
-                        <p className="mt-1 font-semibold">
-                          {formatDateWithWeekday(flag.originalDate)}
-                        </p>
-                      </div>
-                      <Field label="Decision">
-                        <Select
-                          value={flag.decision}
-                          onChange={(event) =>
-                            onUpdate(
-                              [flag.occurrenceId],
-                              event.target.value === "moved"
-                                ? {
-                                    decision: event.target
-                                      .value as TimetableFlag["decision"],
-                                  }
-                                : {
-                                    decision: event.target
-                                      .value as TimetableFlag["decision"],
-                                    replacementDate: null,
-                                  },
-                            )
-                          }
-                        >
-                          <option value="unresolved">Needs decision</option>
-                          <option value="moved">Move session</option>
-                          <option value="skipped">Skip session</option>
-                        </Select>
-                      </Field>
-                      {flag.decision === "moved" ? (
-                        <Field label="Replacement date">
-                          <DatePicker
-                            value={flag.replacementDate ?? ""}
-                            onChange={(replacementDate) =>
-                              onUpdate([flag.occurrenceId], {
-                                replacementDate,
-                              })
+                  {holidayFlags.map((flag) => {
+                    const flagDiagnostics = errorsForFlag(flag);
+                    const decisionErrors = flagDiagnostics
+                      .filter((item) => item.code === "unresolved_holiday")
+                      .map((item) => item.message);
+                    const replacementErrors = flagDiagnostics
+                      .filter((item) => item.code !== "unresolved_holiday")
+                      .map((item) => item.message);
+                    return (
+                      <div
+                        key={flag.occurrenceId}
+                        className={`grid gap-4 rounded-xl border border-amber-200 bg-white p-4 md:items-end ${
+                          flag.decision === "moved"
+                            ? "md:grid-cols-[minmax(220px,1fr)_minmax(220px,0.55fr)_minmax(240px,0.7fr)]"
+                            : "md:grid-cols-[minmax(220px,1fr)_minmax(280px,0.7fr)]"
+                        }`}
+                      >
+                        <div>
+                          <span className="text-sm font-bold uppercase text-amber-800">
+                            {flag.sessionType} session
+                          </span>
+                          <p className="mt-1 font-semibold">
+                            {formatDateWithWeekday(flag.originalDate)}
+                          </p>
+                        </div>
+                        <Field label="Decision" error={decisionErrors}>
+                          <Select
+                            aria-invalid={decisionErrors.length > 0}
+                            value={flag.decision}
+                            onChange={(event) =>
+                              onUpdate(
+                                [flag.occurrenceId],
+                                event.target.value === "moved"
+                                  ? {
+                                      decision: event.target
+                                        .value as TimetableFlag["decision"],
+                                    }
+                                  : {
+                                      decision: event.target
+                                        .value as TimetableFlag["decision"],
+                                      replacementDate: null,
+                                    },
+                              )
                             }
-                            ariaLabel={`Replacement date for ${flag.originalDate}`}
-                            disableWeekends={
-                              !data.settings.weekendTimetablesEnabled
-                            }
-                            min={timetable.period.startDate}
-                          />
+                          >
+                            <option value="unresolved">Needs decision</option>
+                            <option value="moved">Move session</option>
+                            <option value="skipped">Skip session</option>
+                          </Select>
                         </Field>
-                      ) : (
-                        <div />
-                      )}
-                    </div>
-                  ))}
+                        {flag.decision === "moved" && (
+                          <Field
+                            label="Replacement date"
+                            error={replacementErrors}
+                          >
+                            <DatePicker
+                              value={flag.replacementDate ?? ""}
+                              onChange={(replacementDate) =>
+                                onUpdate([flag.occurrenceId], {
+                                  replacementDate,
+                                })
+                              }
+                              ariaLabel={`Replacement date for ${flag.originalDate}`}
+                              ariaInvalid={replacementErrors.length > 0}
+                              disableWeekends={
+                                !data.settings.weekendTimetablesEnabled
+                              }
+                              min={timetable.period.startDate}
+                            />
+                          </Field>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </details>
             </div>

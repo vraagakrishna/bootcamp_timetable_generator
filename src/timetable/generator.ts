@@ -98,10 +98,16 @@ function validateReplacement(
 ): string | null {
   if (flag.decision === "skipped") return null;
   if (flag.decision === "unresolved") {
+    const holidayCategory =
+      masterData.holidays.find((holiday) => holiday.id === flag.holidayId)
+        ?.category ?? "Holiday";
+    const categoryLabel = holidayCategory.replace(/\b\w/g, (character) =>
+      character.toUpperCase(),
+    );
     diagnostics.push(
       diagnostic(
         "unresolved_holiday",
-        `${flag.sessionType === "teaching" ? "Teaching" : "Help"} session on ${flag.originalDate} falls on ${flag.cause}. Move or skip it before generating.`,
+        `Session on ${flag.originalDate} falls on ${categoryLabel}.`,
         { date: flag.originalDate },
       ),
     );
@@ -112,7 +118,7 @@ function validateReplacement(
     diagnostics.push(
       diagnostic(
         "missing_replacement",
-        `Choose a replacement date for the ${flag.sessionType} session on ${flag.originalDate}.`,
+        `Choose a replacement date for the session on ${flag.originalDate}.`,
         { date: flag.originalDate },
       ),
     );
@@ -300,7 +306,7 @@ function validateGroupPlan(
         diagnostic(
           "invalid_lesson_topic",
           "Every lesson part must use one of the selected main topics.",
-          { groupPlanId: plan.id },
+          { groupPlanId: plan.id, lessonPartId: part.id },
         ),
       );
     } else if (!subTopic) {
@@ -308,7 +314,7 @@ function validateGroupPlan(
         diagnostic(
           "invalid_subtopic",
           `A lesson part under ${topic.name} has an invalid sub topic.`,
-          { groupPlanId: plan.id },
+          { groupPlanId: plan.id, lessonPartId: part.id },
         ),
       );
     }
@@ -317,7 +323,7 @@ function validateGroupPlan(
         diagnostic(
           "invalid_lesson_count",
           "Every lesson-plan part needs at least one lesson.",
-          { groupPlanId: plan.id },
+          { groupPlanId: plan.id, lessonPartId: part.id },
         ),
       );
     }
@@ -331,7 +337,7 @@ function validateGroupPlan(
         diagnostic(
           "unknown_instructor",
           "A preferred instructor no longer exists.",
-          { groupPlanId: plan.id },
+          { groupPlanId: plan.id, lessonPartId: part.id },
         ),
       );
     }
@@ -560,7 +566,7 @@ export function analyseTimetable(
       diagnostics.push(
         diagnostic(
           "lesson_total_mismatch",
-          `This group plan has ${available} teaching dates but ${allocated} allocated lessons.`,
+          `Allocate ${available} lessons in total (currently ${allocated}).`,
           { groupPlanId: plan.id },
         ),
       );
@@ -785,6 +791,7 @@ function buildPartAssignments(
               : `${part.preferredInstructorId ? "The selected instructor cannot" : "No instructor can"} teach ${topic?.name ?? "the topic"}: ${subTopic?.name ?? "the sub topic"} on every date in its lesson block.`,
             {
               groupPlanId: plan.id,
+              lessonPartId: part.id,
               instructorId: preferredInstructor?.id,
             },
           ),

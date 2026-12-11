@@ -143,6 +143,7 @@ export interface TimetableDiagnostic {
   message: string;
   date?: string;
   groupPlanId?: string;
+  lessonPartId?: string;
   instructorId?: string;
 }
 
