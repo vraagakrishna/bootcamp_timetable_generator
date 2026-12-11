@@ -96,7 +96,7 @@ Groups are **never removed automatically**, even after their 7 months are finish
 | Session time                      | Default 18:00 to 20:00 in the **Africa/Johannesburg (UTC+02:00)** timezone. Start and end are required, and the end must be later than the start.                                               |
 | Weekend timetables                | Yes/no setting, defaulting to **No**. When off, Saturday and Sunday are excluded from timetable-related weekday choices and calendar inputs. Holidays may still fall on weekends.               |
 | Show instructor pay               | Yes/no setting, defaulting to **No**. Rates and the maximum budget still constrain generation, but pay totals are hidden from the generated timetable header and instructor summaries when off. |
-| Main topics per month             | Minimum and maximum number of main topics a group can have in one month. **Configurable.** A month has one or more. Default maximum is 2.                                                       |
+| Main topics per month             | Configurable minimum and maximum number of Main Topics a Group can have in one month. The confirmed defaults are minimum **1** and maximum **2**.                                               |
 | Help session instructors required | Minimum **2** instructors per help session, and **3** on Fridays. Set per weekday so it can be changed.                                                                                         |
 | Track timetable changes           | On/off switch (see section 9.3).                                                                                                                                                                |
 
@@ -198,7 +198,7 @@ Rules:
 6. Only instructors with the Teaching role teach, and only instructors with the Help session role run help sessions.
 7. An instructor only teaches sub topics on their list.
 8. Every teaching session has exactly one instructor.
-9. **One instructor is in charge of a whole sub topic part.** The instructor can only be replaced if they have an issue, and then only for single sessions (see 9.2).
+9. **One instructor is in charge of a whole sub topic part.** If that instructor cannot cover an individual session, keep them in charge of the part and flag only the affected session for a replacement. Do not switch the whole part to another instructor (see 9.2).
 10. Every help session has at least the required number of instructors (2, and 3 on Fridays).
 11. Every main topic used in a plan is taught through its sub topics. The lesson plan contains sub topics only.
 12. The number of main topics in a month stays within the limit in the system settings.
@@ -311,8 +311,6 @@ If an instructor in charge of a sub topic part is not available on a session day
 
 ## 12. Open Questions (to confirm with the team)
 
-- When one instructor cannot cover every session of their sub topic part (for example, they are unavailable on some days), should the generator pick a different instructor for the whole part, or keep them and flag the single sessions for replacement?
-- What is the right default for the number of main topics per month? (Assumed a minimum of 1 and a maximum of 2, configurable.)
 - For a grouped month such as December and January, is the budget one amount for the whole period? (Assumed yes.)
 - Can the programme month shown for a group be overridden manually if it is wrong?
 - When a month has two main topics, do they share the month's lessons (as sub topics in one teaching order)? (Assumed yes.)

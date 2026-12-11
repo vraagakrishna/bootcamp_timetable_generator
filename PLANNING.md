@@ -434,12 +434,11 @@ Sort resolved teaching dates within each group plan. Walk the ordered lesson par
 
 For each lesson part, candidate instructors must:
 
-- have started by every session date in the lesson part;
 - have the teaching role;
 - list the required subtopic;
-- be available on every date in the whole part;
-- have no simultaneous assignment on those dates; and
 - satisfy any explicit instructor selection.
+
+The selected instructor remains in charge of the whole lesson part. If they have not started, are unavailable, or have a simultaneous assignment on an individual session date, retain them as the primary instructor and create an unresolved replacement flag for only that session. Generation remains blocked until every such flag has a valid replacement instructor who has started, can teach the Sub Topic, is available, and is not double-booked on that date. Do not replace the primary instructor for the whole part merely because one or more sessions require replacements.
 
 For each help date, candidates must:
 
@@ -469,8 +468,8 @@ On success, return sessions, costs, instructor counts, warnings, and input snaps
 
 On failure, do not return a broken partial timetable as if it were valid. Produce actionable diagnostics such as:
 
-- no eligible instructor can teach a subtopic on all dates in its part;
-- an instructor selected by the user is unavailable or clashes;
+- no eligible primary instructor can teach a Sub Topic;
+- an individual session needs a replacement but no eligible replacement instructor is available;
 - a help session has fewer available instructors than required;
 - the lowest possible cost exceeds the budget by a calculated amount;
 - a lesson split no longer matches the resolved date count; or
@@ -542,6 +541,8 @@ Use a guided sequence with persistent status:
 8. Approve and publish.
 
 Users may move backward, but the application must clearly invalidate dependent steps when an earlier choice changes.
+
+While allocating lesson parts, every Sub Topic selector must provide an inline **Add Sub Topic** action for its selected Main Topic. The new name is required and must be unique across all Sub Topics using the same normalized comparison as the Topics master page. A successful addition writes the Sub Topic to `master_data`, immediately selects it in that lesson part, and marks the timetable draft as changed. An unfinished inline addition participates in the page's unsaved-change protection.
 
 ### 11.4 Calendar behavior
 
@@ -831,20 +832,25 @@ The release is complete when:
 
 The README already lists several open questions. The following consolidated decisions affect implementation:
 
-1. If an otherwise suitable instructor cannot cover every date in a subtopic part, should the generator reject that instructor for the whole part (recommended), or assign them and create unresolved one-session replacement flags?
-2. Confirm the default main-topic limit of minimum 1 and maximum 2.
-3. Confirm one budget for an entire grouped period.
-4. May programme month be manually overridden, and if so, should the override be stored per group and period with a warning/audit event?
-5. Confirm that two main topics share one ordered sequence of lesson parts.
-6. When a teaching date at the end of the selected period would produce a help date outside the period, confirm that the help occurrence is omitted rather than moved or flagged.
-7. When a holiday occurrence is skipped, confirm that the number of lessons decreases and the lesson plan must be reallocated.
-8. May groups after programme Month 7 be included deliberately, or must generation reject them?
-9. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
-10. Define which generated revisions and publication snapshots remain when change tracking is disabled.
-11. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
-12. Define the initial and ongoing range of prefilled South African public holidays.
-13. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
-14. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
+Confirmed decisions:
+
+- Keep the lesson-part instructor as the primary instructor and create unresolved replacement flags for only the individual sessions they cannot cover.
+- Default Main Topic limits are a configurable minimum of 1 and maximum of 2.
+
+Decisions still required:
+
+1. Confirm one budget for an entire grouped period.
+2. May programme month be manually overridden, and if so, should the override be stored per group and period with a warning/audit event?
+3. Confirm that two main topics share one ordered sequence of lesson parts.
+4. When a teaching date at the end of the selected period would produce a help date outside the period, confirm that the help occurrence is omitted rather than moved or flagged.
+5. When a holiday occurrence is skipped, confirm that the number of lessons decreases and the lesson plan must be reallocated.
+6. May groups after programme Month 7 be included deliberately, or must generation reject them?
+7. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
+8. Define which generated revisions and publication snapshots remain when change tracking is disabled.
+9. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
+10. Define the initial and ongoing range of prefilled South African public holidays.
+11. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
+12. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
 
 Until answered, the recommendations in this document are the implementation assumptions. Each assumption should be encoded in a short decision record and in the manual verification checklist, making it straightforward to revise safely.
 

@@ -219,6 +219,7 @@ function App() {
     planning: (
       <PlanningPage
         data={data}
+        updateData={updateData}
         notify={notify}
         setUnsavedChanges={markUnsavedChanges}
       />

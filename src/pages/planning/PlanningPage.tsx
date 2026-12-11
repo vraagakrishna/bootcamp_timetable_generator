@@ -33,10 +33,12 @@ import {
 } from "../../data/timetableStorage";
 import {
   createId,
+  displayName,
   formatCurrency,
   formatDate,
   formatDateWithWeekday,
   formatMonth,
+  normalizeName,
 } from "../../lib/utils";
 import {
   analyseTimetable,
@@ -62,6 +64,7 @@ import { focusFirstInvalidField, useUnsavedChanges } from "../master/shared";
 
 interface PlanningPageProps {
   data: MasterData;
+  updateData: (mutate: (draft: MasterData) => void) => void;
   notify: (message: string, tone?: "success" | "error") => void;
   setUnsavedChanges: (hasUnsavedChanges: boolean) => void;
 }
@@ -118,6 +121,7 @@ function diagnosticMessages(
 
 export function PlanningPage({
   data,
+  updateData,
   notify,
   setUnsavedChanges,
 }: PlanningPageProps) {
@@ -129,8 +133,12 @@ export function PlanningPage({
     Set<string>
   >(() => new Set());
   const [dirty, setDirty] = useState(false);
+  const [inlineSubTopicDraftIds, setInlineSubTopicDraftIds] = useState<
+    Set<string>
+  >(() => new Set());
   const planningFormRef = useRef<HTMLFormElement>(null);
-  useUnsavedChanges(dirty, setUnsavedChanges);
+  const hasUnsavedPlanningChanges = dirty || inlineSubTopicDraftIds.size > 0;
+  useUnsavedChanges(hasUnsavedPlanningChanges, setUnsavedChanges);
 
   const analysis = useMemo(
     () => analyseTimetable(timetable, data),
@@ -162,9 +170,9 @@ export function PlanningPage({
 
   const changeMonth = (month: string) => {
     if (
-      dirty &&
+      hasUnsavedPlanningChanges &&
       !window.confirm(
-        "You have unsaved timetable changes. Change period and discard them?",
+        "You have unsaved changes. Change period and discard them?",
       )
     ) {
       return;
@@ -173,6 +181,7 @@ export function PlanningPage({
       setSelectedMonth(month);
       setTimetable(openPeriod(month, data));
       setCollapsedGroupPlanIds(new Set());
+      setInlineSubTopicDraftIds(new Set());
       setDirty(false);
     } catch (error) {
       notify(
@@ -271,6 +280,7 @@ export function PlanningPage({
     const cleared = clearTimetable(timetable.period);
     setTimetable(cleared);
     setCollapsedGroupPlanIds(new Set());
+    setInlineSubTopicDraftIds(new Set());
     setDirty(false);
     notify(`${cleared.storageKey} was cleared.`);
   };
@@ -392,6 +402,8 @@ export function PlanningPage({
               plan={plan}
               planIndex={planIndex}
               data={data}
+              updateData={updateData}
+              notify={notify}
               periodStart={timetable.period.startDate}
               periodEnd={timetable.period.endDate}
               lessonCount={analysis.lessonCounts[plan.id] ?? 0}
@@ -415,10 +427,23 @@ export function PlanningPage({
                 })
               }
               onUpdate={(mutate) => updatePlan(plan.id, mutate)}
+              onSubTopicDraftChange={(partId, hasDraft) =>
+                setInlineSubTopicDraftIds((current) => {
+                  const next = new Set(current);
+                  if (hasDraft) next.add(partId);
+                  else next.delete(partId);
+                  return next;
+                })
+              }
               onRemove={() => {
                 setCollapsedGroupPlanIds((current) => {
                   const next = new Set(current);
                   next.delete(plan.id);
+                  return next;
+                });
+                setInlineSubTopicDraftIds((current) => {
+                  const next = new Set(current);
+                  plan.lessonParts.forEach((part) => next.delete(part.id));
                   return next;
                 });
                 replaceTimetable((draft) => {
@@ -492,6 +517,8 @@ function GroupPlanEditor({
   plan,
   planIndex,
   data,
+  updateData,
+  notify,
   periodStart,
   periodEnd,
   lessonCount,
@@ -500,11 +527,14 @@ function GroupPlanEditor({
   groupIdsAssignedToOtherPlans,
   onToggleCollapsed,
   onUpdate,
+  onSubTopicDraftChange,
   onRemove,
 }: {
   plan: TimetableGroupPlan;
   planIndex: number;
   data: MasterData;
+  updateData: (mutate: (draft: MasterData) => void) => void;
+  notify: (message: string, tone?: "success" | "error") => void;
   periodStart: string;
   periodEnd: string;
   lessonCount: number;
@@ -513,9 +543,16 @@ function GroupPlanEditor({
   groupIdsAssignedToOtherPlans: Set<string>;
   onToggleCollapsed: () => void;
   onUpdate: (mutate: (plan: TimetableGroupPlan) => void) => void;
+  onSubTopicDraftChange: (partId: string, hasDraft: boolean) => void;
   onRemove: () => void;
 }) {
   const [individualTeachingDate, setIndividualTeachingDate] = useState("");
+  const [subTopicDraft, setSubTopicDraft] = useState<{
+    partId: string;
+    name: string;
+    error: string;
+  } | null>(null);
+  const subTopicEditorRef = useRef<HTMLDivElement>(null);
   const errorsFor = (codes: string[], lessonPartId?: string) =>
     diagnosticMessages(
       diagnostics.filter((item) =>
@@ -539,6 +576,84 @@ function GroupPlanEditor({
   const topicErrors = errorsFor(["topic_limit"]);
   const missingLessonPlanErrors = errorsFor(["missing_lesson_plan"]);
   const lessonTotalErrors = errorsFor(["lesson_total_mismatch"]);
+
+  const closeSubTopicDraft = () => {
+    if (subTopicDraft) onSubTopicDraftChange(subTopicDraft.partId, false);
+    setSubTopicDraft(null);
+  };
+
+  const openSubTopicDraft = (partId: string) => {
+    if (subTopicDraft && subTopicDraft.partId !== partId) {
+      window.alert("Add or cancel the current sub topic first.");
+      return;
+    }
+    setSubTopicDraft({ partId, name: "", error: "" });
+    onSubTopicDraftChange(partId, true);
+    window.requestAnimationFrame(() =>
+      subTopicEditorRef.current?.querySelector("input")?.focus(),
+    );
+  };
+
+  const addSubTopic = (part: LessonPlanPart) => {
+    if (!subTopicDraft || subTopicDraft.partId !== part.id) return;
+    const normalizedName = normalizeName(subTopicDraft.name);
+    if (!normalizedName) {
+      setSubTopicDraft({
+        ...subTopicDraft,
+        error: "Enter a sub topic name.",
+      });
+      window.requestAnimationFrame(() =>
+        subTopicEditorRef.current?.querySelector("input")?.focus(),
+      );
+      return;
+    }
+    if (
+      data.mainTopics.some((mainTopic) =>
+        mainTopic.subTopics.some(
+          (subTopic) => normalizeName(subTopic.name) === normalizedName,
+        ),
+      )
+    ) {
+      setSubTopicDraft({
+        ...subTopicDraft,
+        error: "A sub topic with this name already exists.",
+      });
+      window.requestAnimationFrame(() =>
+        subTopicEditorRef.current?.querySelector("input")?.focus(),
+      );
+      return;
+    }
+    const topic = data.mainTopics.find(
+      (mainTopic) => mainTopic.id === part.mainTopicId,
+    );
+    if (!topic) {
+      setSubTopicDraft({
+        ...subTopicDraft,
+        error: "Choose a main topic first.",
+      });
+      return;
+    }
+
+    const subTopic = {
+      id: createId("subtopic"),
+      name: displayName(subTopicDraft.name),
+    };
+    updateData((draft) => {
+      const masterTopic = draft.mainTopics.find(
+        (mainTopic) => mainTopic.id === topic.id,
+      );
+      masterTopic?.subTopics.push(subTopic);
+    });
+    onUpdate((draft) => {
+      const lessonPart = draft.lessonParts.find((item) => item.id === part.id);
+      if (!lessonPart) return;
+      lessonPart.subTopicId = subTopic.id;
+      lessonPart.preferredInstructorId = null;
+    });
+    onSubTopicDraftChange(part.id, false);
+    setSubTopicDraft(null);
+    notify(`${topic.name}: ${subTopic.name} added to master data.`);
+  };
   const allocated = plan.lessonParts.reduce(
     (total, part) => total + Number(part.lessons || 0),
     0,
@@ -935,10 +1050,18 @@ function GroupPlanEditor({
                   >
                     {topic?.subTopics.map((subTopic) => (
                       <option key={subTopic.id} value={subTopic.id}>
-                        {subTopic.name}
+                        {topic.name}: {subTopic.name}
                       </option>
                     ))}
                   </Select>
+                  <Button
+                    variant="ghost"
+                    className="mt-1.5 min-h-9 px-2.5"
+                    disabled={!part.mainTopicId}
+                    onClick={() => openSubTopicDraft(part.id)}
+                  >
+                    <Plus size={16} /> Add Sub Topic
+                  </Button>
                 </Field>
                 <Field label="Lessons" error={lessonErrors}>
                   <Input
@@ -984,16 +1107,60 @@ function GroupPlanEditor({
                   variant="ghost"
                   className="md:mt-[1.625rem]"
                   aria-label={`Remove lesson part ${index + 1}`}
-                  onClick={() =>
+                  onClick={() => {
+                    if (subTopicDraft?.partId === part.id) {
+                      closeSubTopicDraft();
+                    }
                     onUpdate((draft) => {
                       draft.lessonParts = draft.lessonParts.filter(
                         (item) => item.id !== part.id,
                       );
-                    })
-                  }
+                    });
+                  }}
                 >
                   <Trash2 size={18} />
                 </Button>
+                {subTopicDraft?.partId === part.id && (
+                  <div
+                    ref={subTopicEditorRef}
+                    className="rounded-xl border border-leaf-200 bg-white p-3 md:col-start-3 md:col-end-7"
+                  >
+                    <p className="mb-2 text-sm font-semibold text-ink-800">
+                      Add a Sub Topic under {topic?.name ?? "the Main Topic"}
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Input
+                        aria-label="New sub topic name"
+                        aria-invalid={Boolean(subTopicDraft.error)}
+                        value={subTopicDraft.name}
+                        placeholder="Sub Topic name"
+                        onChange={(event) =>
+                          setSubTopicDraft({
+                            ...subTopicDraft,
+                            name: event.target.value,
+                            error: "",
+                          })
+                        }
+                        onKeyDown={(event) => {
+                          if (event.key !== "Enter") return;
+                          event.preventDefault();
+                          addSubTopic(part);
+                        }}
+                      />
+                      <Button onClick={() => addSubTopic(part)}>
+                        <Plus size={16} /> Add
+                      </Button>
+                      <Button variant="secondary" onClick={closeSubTopicDraft}>
+                        Cancel
+                      </Button>
+                    </div>
+                    <FieldError
+                      messages={
+                        subTopicDraft.error ? [subTopicDraft.error] : []
+                      }
+                    />
+                  </div>
+                )}
               </div>
             );
           })}
