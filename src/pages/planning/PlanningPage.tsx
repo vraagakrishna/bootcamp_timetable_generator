@@ -93,25 +93,11 @@ function blankGroupPlan(): TimetableGroupPlan {
   };
 }
 
-function blankLessonPart(
-  plan: TimetableGroupPlan,
-  data: MasterData,
-): LessonPlanPart {
-  const usedSubTopicIds = new Set(
-    plan.lessonParts.map((part) => part.subTopicId),
-  );
-  const topic = data.mainTopics.find(
-    (item) =>
-      plan.mainTopicIds.includes(item.id) &&
-      item.subTopics.some((subTopic) => !usedSubTopicIds.has(subTopic.id)),
-  );
-  const subTopic = topic?.subTopics.find(
-    (item) => !usedSubTopicIds.has(item.id),
-  );
+function blankLessonPart(): LessonPlanPart {
   return {
     id: createId("lesson_part"),
-    mainTopicId: topic?.id ?? "",
-    subTopicId: subTopic?.id ?? "",
+    mainTopicId: "",
+    subTopicId: "",
     lessons: 1,
     preferredInstructorId: null,
     timetableInstructorId: null,
@@ -747,6 +733,9 @@ function GroupPlanEditor({
   const hasUnusedSubTopics = selectedTopicRecords.some((topic) =>
     topic.subTopics.some((subTopic) => !usedSubTopicIds.has(subTopic.id)),
   );
+  const hasBlankLessonPart = plan.lessonParts.some(
+    (part) => !part.subTopicId,
+  );
   const summaryItems = [
     {
       label: "Groups",
@@ -1017,11 +1006,15 @@ function GroupPlanEditor({
           </div>
           <Button
             variant="secondary"
-            disabled={plan.mainTopicIds.length === 0 || !hasUnusedSubTopics}
+            disabled={
+              plan.mainTopicIds.length === 0 ||
+              !hasUnusedSubTopics ||
+              hasBlankLessonPart
+            }
             aria-invalid={missingLessonPlanErrors.length > 0}
             onClick={() =>
               onUpdate((draft) => {
-                draft.lessonParts.push(blankLessonPart(draft, data));
+                draft.lessonParts.push(blankLessonPart());
               })
             }
           >
@@ -1063,6 +1056,11 @@ function GroupPlanEditor({
               ...errorsFor(["invalid_lesson_count"], part.id),
               ...(index === 0 ? lessonTotalErrors : []),
             ];
+            const assignmentClashDiagnostics = diagnostics.filter(
+              (item) =>
+                item.code === "instructor_clash" &&
+                item.lessonPartId === part.id,
+            );
             const preferredInstructorErrors = errorsFor(
               ["unknown_instructor"],
               part.id,
@@ -1075,6 +1073,7 @@ function GroupPlanEditor({
               ],
               part.id,
             );
+            const hasAssignmentClash = assignmentClashDiagnostics.length > 0;
             const showTimetableInstructor =
               eligibleInstructors.length === 0 ||
               Boolean(part.timetableInstructorId) ||
@@ -1186,6 +1185,7 @@ function GroupPlanEditor({
                       })
                     }
                   >
+                    <option value="">Choose a Sub Topic</option>
                     {data.mainTopics
                       .filter((mainTopic) =>
                         plan.mainTopicIds.includes(mainTopic.id),
@@ -1229,37 +1229,47 @@ function GroupPlanEditor({
                     }
                   />
                 </Field>
-                <Field
-                  label="Preferred instructor"
-                  error={preferredInstructorErrors}
-                >
-                  <Select
-                    aria-invalid={preferredInstructorErrors.length > 0}
-                    value={part.preferredInstructorId ?? ""}
-                    onChange={(event) =>
-                      onUpdate((draft) => {
-                        const item = draft.lessonParts.find(
-                          (lesson) => lesson.id === part.id,
-                        );
-                        if (item) {
-                          item.preferredInstructorId =
-                            event.target.value || null;
-                          if (item.preferredInstructorId) {
-                            item.timetableInstructorId = null;
-                          }
-                        }
-                      })
-                    }
+                <div>
+                  <Field
+                    label="Preferred instructor"
+                    error={preferredInstructorErrors}
                   >
-                    <option value="">Choose balanced valid</option>
-                    {eligibleInstructors.map((instructor) => (
-                      <option key={instructor.id} value={instructor.id}>
-                        {instructor.name} · starts{" "}
-                        {formatMonth(instructor.startMonth)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
+                    <Select
+                      aria-invalid={
+                        preferredInstructorErrors.length > 0 ||
+                        (!part.timetableInstructorId && hasAssignmentClash)
+                      }
+                      value={part.preferredInstructorId ?? ""}
+                      onChange={(event) =>
+                        onUpdate((draft) => {
+                          const item = draft.lessonParts.find(
+                            (lesson) => lesson.id === part.id,
+                          );
+                          if (item) {
+                            item.preferredInstructorId =
+                              event.target.value || null;
+                            if (item.preferredInstructorId) {
+                              item.timetableInstructorId = null;
+                            }
+                          }
+                        })
+                      }
+                    >
+                      <option value="">Choose balanced valid</option>
+                      {eligibleInstructors.map((instructor) => (
+                        <option key={instructor.id} value={instructor.id}>
+                          {instructor.name} · starts{" "}
+                          {formatMonth(instructor.startMonth)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {!part.timetableInstructorId && (
+                    <InstructorClashDetails
+                      diagnostics={assignmentClashDiagnostics}
+                    />
+                  )}
+                </div>
                 <Button
                   variant="ghost"
                   className="md:mt-[1.625rem]"
@@ -1285,7 +1295,10 @@ function GroupPlanEditor({
                       error={timetableInstructorErrors}
                     >
                       <Select
-                        aria-invalid={timetableInstructorErrors.length > 0}
+                        aria-invalid={
+                          timetableInstructorErrors.length > 0 ||
+                          hasAssignmentClash
+                        }
                         value={part.timetableInstructorId ?? ""}
                         onChange={(event) =>
                           onUpdate((draft) => {
@@ -1310,6 +1323,9 @@ function GroupPlanEditor({
                         ))}
                       </Select>
                     </Field>
+                    <InstructorClashDetails
+                      diagnostics={assignmentClashDiagnostics}
+                    />
                   </div>
                 )}
                 {subTopicDraft?.partId === part.id && (
@@ -1595,26 +1611,97 @@ function Diagnostics({
   diagnostics: TimetableDocument["diagnostics"];
 }) {
   if (diagnostics.length === 0) return null;
+  const uniqueDiagnostics = diagnostics.filter(
+    (item, index, items) =>
+      items.findIndex((candidate) => candidate.message === item.message) ===
+      index,
+  );
   return (
     <Card className="mt-6 border-red-200 p-6">
       <div id="timetable-diagnostics" className="scroll-mt-24" />
       <div className="flex items-center gap-3 text-red-800">
         <AlertTriangle size={22} />
         <h2 className="text-xl font-semibold">
-          {diagnostics.length} Issue{diagnostics.length === 1 ? "" : "s"} to Fix
+          {uniqueDiagnostics.length} Issue
+          {uniqueDiagnostics.length === 1 ? "" : "s"} to Fix
         </h2>
       </div>
       <ul className="mt-4 space-y-2">
-        {diagnostics.map((item) => (
+        {uniqueDiagnostics.map((item) => (
           <li
             key={item.id}
             className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-800"
           >
-            {item.message}
+            {item.code === "instructor_clash" ? (
+              <ClashDetail diagnostic={item} />
+            ) : (
+              item.message
+            )}
           </li>
         ))}
       </ul>
     </Card>
+  );
+}
+
+function InstructorClashDetails({
+  diagnostics,
+}: {
+  diagnostics: TimetableDiagnostic[];
+}) {
+  const uniqueDiagnostics = diagnostics.filter(
+    (item, index, items) =>
+      items.findIndex((candidate) => candidate.message === item.message) ===
+      index,
+  );
+  if (uniqueDiagnostics.length === 0) return null;
+  return (
+    <details className="mt-2 rounded-lg border border-red-200 bg-red-50 text-red-800">
+      <summary className="cursor-pointer px-3 py-2 text-sm font-semibold">
+        Clash · {uniqueDiagnostics.length} date
+        {uniqueDiagnostics.length === 1 ? "" : "s"} · View details
+      </summary>
+      <div className="space-y-2 border-t border-red-200 p-2">
+        {uniqueDiagnostics.map((diagnostic) => (
+          <div key={diagnostic.id} className="rounded-md bg-white p-2.5">
+            <ClashDetail diagnostic={diagnostic} />
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function ClashDetail({ diagnostic }: { diagnostic: TimetableDiagnostic }) {
+  return (
+    <div>
+      <p className="font-semibold">
+        Clash · {formatDateWithWeekday(diagnostic.date ?? "")}
+      </p>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {diagnostic.clashItems && diagnostic.clashItems.length > 0 ? (
+          diagnostic.clashItems.map((item) => (
+            <div
+              key={`${item.groupPlanNumber ?? "help"}-${item.topicLabel}`}
+              className="rounded-md border border-red-100 bg-red-50/60 px-2.5 py-2"
+            >
+              <span className="block font-semibold">
+                {item.groupPlanNumber === null
+                  ? "Help Session"
+                  : `Group Plan ${item.groupPlanNumber}`}
+              </span>
+              <span className="mt-0.5 block font-normal">
+                {item.groupPlanNumber === null
+                  ? "Required instructor coverage"
+                  : item.topicLabel}
+              </span>
+            </div>
+          ))
+        ) : (
+          <span>{diagnostic.message}</span>
+        )}
+      </div>
+    </div>
   );
 }
 

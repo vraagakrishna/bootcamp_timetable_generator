@@ -479,6 +479,8 @@ On failure, do not return a broken partial timetable as if it were valid. Produc
 
 Diagnostics should identify dates, groups, subtopics, and relevant instructors without exposing internal solver terminology.
 
+For simultaneous-assignment failures, run a date-level instructor-capacity diagnostic across teaching and help-session slots. Store structured clash metadata containing the date and the affected Group Plan number plus `Main Topic: Sub Topic`, ordered from lowest to highest. Beside every affected instructor input, render a collapsed `Clash · N dates · View details` control; expanded details show each date and separate visual blocks for the two sides of the clash. Use the same structured blocks in the deduplicated Issues to Fix summary, expand all affected Group Plans, and focus the first affected selector. Include the Help Session as a side only when it conflicts with one teaching session.
+
 For accurate budget-shortfall messages, calculate a relaxed minimum-cost estimate where possible. Label it as an estimate if other constraints prevent proving an exact shortfall.
 
 ## 10. Timetable lifecycle and edits
@@ -548,7 +550,7 @@ While allocating lesson parts, every Sub Topic selector must provide an inline *
 
 Do not repeat a Main Topic selector inside each ordered lesson part. Populate one Sub Topic selector from all Main Topics selected for the Group Plan, label every option as `Main Topic: Sub Topic`, and derive both stored IDs from the selected Sub Topic.
 
-Within one Group Plan, a Sub Topic can be selected for only one ordered lesson part. Keep already-selected options visible but disabled in the other selectors, initialize new parts with the first unused option, disable adding another part when no unused option remains, and validate persisted data so duplicates cannot reach generation.
+Within one Group Plan, a Sub Topic can be selected for only one ordered lesson part. Keep already-selected options visible but disabled in the other selectors, initialize new parts with a blank Sub Topic selector, prevent adding another part while a blank part exists or when no unused option remains, and validate persisted data so blanks or duplicates cannot reach generation.
 
 Each lesson part must have a drag handle for reordering it before or after another part. Persist the resulting array order immediately because the generator allocates teaching dates in that order. Provide Move Up and Move Down buttons as an accessible keyboard alternative.
 

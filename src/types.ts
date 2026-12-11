@@ -149,6 +149,10 @@ export interface TimetableDiagnostic {
   groupPlanId?: string;
   lessonPartId?: string;
   instructorId?: string;
+  clashItems?: Array<{
+    groupPlanNumber: number | null;
+    topicLabel: string;
+  }>;
 }
 
 export interface TeachingSession {

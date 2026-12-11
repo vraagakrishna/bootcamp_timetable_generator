@@ -17,6 +17,7 @@ import {
   holidayOnDate,
   weekdayForDate,
 } from "./dates";
+import { formatDateWithWeekday } from "../lib/utils";
 
 interface TeachingOccurrence {
   id: string;
@@ -867,6 +868,238 @@ function buildPartAssignments(
   return { assignments, diagnostics };
 }
 
+function assignmentLabel(
+  assignment: PartAssignment,
+  document: TimetableDocument,
+  masterData: MasterData,
+): string {
+  const planNumber = document.groupPlans.findIndex(
+    (plan) => plan.id === assignment.plan.id,
+  );
+  const topic = masterData.mainTopics.find(
+    (item) => item.id === assignment.part.mainTopicId,
+  );
+  const subTopic = topic?.subTopics.find(
+    (item) => item.id === assignment.part.subTopicId,
+  );
+  return `Group Plan ${planNumber + 1} (${topic?.name ?? "Unknown Topic"}: ${subTopic?.name ?? "Unknown Sub Topic"})`;
+}
+
+function assignmentClashItem(
+  assignment: PartAssignment,
+  document: TimetableDocument,
+  masterData: MasterData,
+): NonNullable<TimetableDiagnostic["clashItems"]>[number] {
+  const topic = masterData.mainTopics.find(
+    (item) => item.id === assignment.part.mainTopicId,
+  );
+  const subTopic = topic?.subTopics.find(
+    (item) => item.id === assignment.part.subTopicId,
+  );
+  return {
+    groupPlanNumber: assignmentPlanNumber(assignment, document),
+    topicLabel: `${topic?.name ?? "Unknown Topic"}: ${subTopic?.name ?? "Unknown Sub Topic"}`,
+  };
+}
+
+function assignmentPlanNumber(
+  assignment: PartAssignment,
+  document: TimetableDocument,
+): number {
+  return (
+    document.groupPlans.findIndex((plan) => plan.id === assignment.plan.id) + 1
+  );
+}
+
+function joinClashLabels(labels: string[]): string {
+  if (labels.length < 3) return labels.join(" and ");
+  return `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}`;
+}
+
+function clashDiagnostics(
+  message: string,
+  date: string,
+  assignments: PartAssignment[],
+  document: TimetableDocument,
+  masterData: MasterData,
+  includeHelpSession = false,
+): TimetableDiagnostic[] {
+  const seenParts = new Set<string>();
+  const clashItems = assignments.map((assignment) =>
+    assignmentClashItem(assignment, document, masterData),
+  );
+  if (includeHelpSession) {
+    clashItems.push({ groupPlanNumber: null, topicLabel: "Help Session" });
+  }
+  return assignments
+    .filter((assignment) => {
+      if (seenParts.has(assignment.part.id)) return false;
+      seenParts.add(assignment.part.id);
+      return true;
+    })
+    .map((assignment) =>
+      diagnostic("instructor_clash", message, {
+        date,
+        groupPlanId: assignment.plan.id,
+        lessonPartId: assignment.part.id,
+        clashItems,
+      }),
+    );
+}
+
+function maximumDistinctAssignments(candidateIds: string[][]): number {
+  const instructorSlots = new Map<string, number>();
+  const assignSlot = (slotIndex: number, visited: Set<string>): boolean => {
+    for (const instructorId of candidateIds[slotIndex]) {
+      if (visited.has(instructorId)) continue;
+      visited.add(instructorId);
+      const currentSlot = instructorSlots.get(instructorId);
+      if (currentSlot === undefined || assignSlot(currentSlot, visited)) {
+        instructorSlots.set(instructorId, slotIndex);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  let assigned = 0;
+  candidateIds.forEach((_, slotIndex) => {
+    if (assignSlot(slotIndex, new Set())) assigned += 1;
+  });
+  return assigned;
+}
+
+function explainInstructorClashes(
+  assignments: PartAssignment[],
+  analysis: TimetableAnalysis,
+  document: TimetableDocument,
+  masterData: MasterData,
+): TimetableDiagnostic[] {
+  const diagnostics: TimetableDiagnostic[] = [];
+  const dates = [
+    ...new Set([
+      ...assignments.flatMap((assignment) =>
+        assignment.occurrences.map((occurrence) => occurrence.date),
+      ),
+      ...analysis.helpOccurrences.map((occurrence) => occurrence.date),
+    ]),
+  ].sort();
+
+  dates.forEach((date) => {
+    const teachingAssignments = assignments.filter((assignment) =>
+      assignment.occurrences.some((occurrence) => occurrence.date === date),
+    );
+    const hasHelpSession = analysis.helpOccurrences.some(
+      (occurrence) => occurrence.date === date,
+    );
+    const helpRequired = hasHelpSession
+      ? masterData.settings.helpInstructorsByWeekday[weekdayForDate(date)]
+      : 0;
+    const helpCandidates = masterData.instructors.filter(
+      (instructor) =>
+        instructor.roles.help &&
+        instructor.helpRateCents !== null &&
+        !isUnavailable(instructor, date),
+    );
+    const slots = [
+      ...teachingAssignments.map((assignment) =>
+        assignment.candidates.map((instructor) => instructor.id),
+      ),
+      ...Array.from({ length: helpRequired }, () =>
+        helpCandidates.map((instructor) => instructor.id),
+      ),
+    ];
+    if (slots.length === 0) return;
+    const coverable = maximumDistinctAssignments(slots);
+    if (coverable === slots.length) return;
+
+    const sortedTeachingAssignments = [...teachingAssignments].sort(
+      (first, second) =>
+        assignmentPlanNumber(first, document) -
+        assignmentPlanNumber(second, document),
+    );
+    const sessionSummary = joinClashLabels(
+      sortedTeachingAssignments
+      .map((assignment) => assignmentLabel(assignment, document, masterData))
+      .concat(
+        sortedTeachingAssignments.length === 1 && helpRequired > 0
+          ? ["Help Session"]
+          : [],
+      ),
+    );
+    const message = `Clash detected on ${formatDateWithWeekday(date)}: ${sessionSummary}.`;
+    diagnostics.push(
+      ...clashDiagnostics(
+        message,
+        date,
+        sortedTeachingAssignments,
+        document,
+        masterData,
+        sortedTeachingAssignments.length === 1 && helpRequired > 0,
+      ),
+    );
+  });
+
+  if (diagnostics.length > 0) return diagnostics;
+
+  for (let firstIndex = 0; firstIndex < assignments.length; firstIndex += 1) {
+    for (
+      let secondIndex = firstIndex + 1;
+      secondIndex < assignments.length;
+      secondIndex += 1
+    ) {
+      const first = assignments[firstIndex];
+      const second = assignments[secondIndex];
+      const secondDates = new Set(
+        second.occurrences.map((occurrence) => occurrence.date),
+      );
+      const sharedDates = first.occurrences
+        .map((occurrence) => occurrence.date)
+        .filter((date) => secondDates.has(date));
+      const secondCandidateIds = new Set(
+        second.candidates.map((instructor) => instructor.id),
+      );
+      const sharedInstructors = first.candidates.filter((instructor) =>
+        secondCandidateIds.has(instructor.id),
+      );
+      if (sharedDates.length === 0 || sharedInstructors.length === 0) continue;
+      const clashingAssignments = [first, second].sort(
+        (left, right) =>
+          assignmentPlanNumber(left, document) -
+          assignmentPlanNumber(right, document),
+      );
+      const message = `Clash detected on ${formatDateWithWeekday(sharedDates[0])}: ${joinClashLabels(clashingAssignments.map((assignment) => assignmentLabel(assignment, document, masterData)))}.`;
+      diagnostics.push(
+        ...clashDiagnostics(
+          message,
+          sharedDates[0],
+          clashingAssignments,
+          document,
+          masterData,
+        ),
+      );
+      return diagnostics;
+    }
+  }
+
+  const first = assignments[0];
+  if (first) {
+    diagnostics.push(
+      diagnostic(
+        "instructor_clash",
+        `Clash detected on ${formatDateWithWeekday(first.occurrences[0]?.date ?? "")}: ${assignmentLabel(first, document, masterData)}.`,
+        {
+          date: first.occurrences[0]?.date,
+          groupPlanId: first.plan.id,
+          lessonPartId: first.part.id,
+          clashItems: [assignmentClashItem(first, document, masterData)],
+        },
+      ),
+    );
+  }
+  return diagnostics;
+}
+
 function createSessions(
   document: TimetableDocument,
   masterData: MasterData,
@@ -1176,9 +1409,11 @@ function createSessions(
       });
       if (diagnostics.length === 0) {
         diagnostics.push(
-          diagnostic(
-            "instructor_clash",
-            "No valid instructor assignment exists without double-booking someone. Review teaching preferences and instructor availability.",
+          ...explainInstructorClashes(
+            built.assignments,
+            analysis,
+            document,
+            masterData,
           ),
         );
       }

@@ -132,7 +132,7 @@ The month is **divided into sub topics**. The main topic is never taught as it i
 
 The Ordered Lesson Plan does not repeat a separate Main Topic input. Its Sub Topic selector includes Sub Topics from every Main Topic selected for the month and displays each option as **"Main Topic: Sub Topic"**, which identifies the parent topic without duplicating the field.
 
-Each Sub Topic may appear only once in a Group Plan's Ordered Lesson Plan. A Sub Topic selected in another lesson part remains visible but disabled, and a new lesson part starts with the first unused Sub Topic.
+Each Sub Topic may appear only once in a Group Plan's Ordered Lesson Plan. A Sub Topic selected in another lesson part remains visible but disabled. A new lesson part starts with a blank Sub Topic selector, and another part cannot be added until that blank selection is completed.
 
 Lesson parts can be reordered after entry by dragging their handles up or down. Move Up and Move Down controls provide the same behavior without dragging. The displayed and stored order is the teaching order used during generation.
 
@@ -223,6 +223,8 @@ Rules:
 ### 6.3 When no valid timetable exists
 
 The application must not silently produce a broken timetable. It reports what prevented a solution, for example "No instructor can teach Development: SQL on Tuesday 12 May", "Friday help session has only 2 of 3 instructors available" or "Budget is R2,300 short", so the team can fix the inputs and try again.
+
+Instructor-clash details must be structured rather than rendered as repeated sentences. Beside every affected instructor input, show a compact `Clash · N dates · View details` control. Its expanded content shows one date at a time, followed by separate blocks for each clashing `Group Plan number` and `Main Topic: Sub Topic`, ordered from the lowest Group Plan number to the highest. Use the same structured date and Group Plan blocks in the Issues to Fix summary. After failed generation, expand every affected Group Plan, scroll to the first clashing instructor input, and place focus there.
 
 ---
 
