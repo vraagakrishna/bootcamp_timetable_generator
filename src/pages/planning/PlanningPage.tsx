@@ -2,9 +2,12 @@ import { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarCheck,
+  ChevronDown,
+  ChevronUp,
   ChevronsDown,
   ChevronsUp,
   Download,
+  GripVertical,
   Plus,
   Save,
   Sparkles,
@@ -562,6 +565,13 @@ function GroupPlanEditor({
     name: string;
     error: string;
   } | null>(null);
+  const [draggedLessonPartId, setDraggedLessonPartId] = useState<string | null>(
+    null,
+  );
+  const [lessonPartDropTarget, setLessonPartDropTarget] = useState<{
+    id: string;
+    position: "before" | "after";
+  } | null>(null);
   const subTopicEditorRef = useRef<HTMLDivElement>(null);
   const errorsFor = (codes: string[], lessonPartId?: string) =>
     diagnosticMessages(
@@ -586,6 +596,36 @@ function GroupPlanEditor({
   const topicErrors = errorsFor(["topic_limit"]);
   const missingLessonPlanErrors = errorsFor(["missing_lesson_plan"]);
   const lessonTotalErrors = errorsFor(["lesson_total_mismatch"]);
+
+  const reorderLessonPart = (
+    partId: string,
+    targetId: string,
+    position: "before" | "after",
+  ) => {
+    if (partId === targetId) return;
+    onUpdate((draft) => {
+      const movingPart = draft.lessonParts.find((item) => item.id === partId);
+      if (!movingPart) return;
+      const reordered = draft.lessonParts.filter((item) => item.id !== partId);
+      const targetIndex = reordered.findIndex((item) => item.id === targetId);
+      if (targetIndex < 0) return;
+      reordered.splice(
+        targetIndex + (position === "after" ? 1 : 0),
+        0,
+        movingPart,
+      );
+      draft.lessonParts = reordered;
+    });
+  };
+
+  const moveLessonPart = (partId: string, offset: -1 | 1) => {
+    const currentIndex = plan.lessonParts.findIndex(
+      (item) => item.id === partId,
+    );
+    const target = plan.lessonParts[currentIndex + offset];
+    if (!target) return;
+    reorderLessonPart(partId, target.id, offset < 0 ? "before" : "after");
+  };
 
   const closeSubTopicDraft = () => {
     if (subTopicDraft) onSubTopicDraftChange(subTopicDraft.partId, false);
@@ -1042,11 +1082,84 @@ function GroupPlanEditor({
             return (
               <div
                 key={part.id}
-                className="grid gap-3 rounded-xl bg-paper p-4 md:grid-cols-[2rem_minmax(0,1.5fr)_minmax(10rem,0.7fr)_minmax(0,1fr)_auto] md:items-start"
+                className={`grid gap-3 rounded-xl border-2 bg-paper p-4 md:grid-cols-[3.25rem_minmax(0,1.5fr)_minmax(10rem,0.7fr)_minmax(0,1fr)_auto] md:items-start ${
+                  lessonPartDropTarget?.id === part.id
+                    ? lessonPartDropTarget.position === "before"
+                      ? "border-t-leaf-600 border-x-transparent border-b-transparent"
+                      : "border-b-leaf-600 border-x-transparent border-t-transparent"
+                    : "border-transparent"
+                }`}
+                onDragOver={(event) => {
+                  if (!draggedLessonPartId || draggedLessonPartId === part.id)
+                    return;
+                  event.preventDefault();
+                  const bounds = event.currentTarget.getBoundingClientRect();
+                  setLessonPartDropTarget({
+                    id: part.id,
+                    position:
+                      event.clientY < bounds.top + bounds.height / 2
+                        ? "before"
+                        : "after",
+                  });
+                }}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (draggedLessonPartId && draggedLessonPartId !== part.id) {
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    reorderLessonPart(
+                      draggedLessonPartId,
+                      part.id,
+                      event.clientY < bounds.top + bounds.height / 2
+                        ? "before"
+                        : "after",
+                    );
+                  }
+                  setDraggedLessonPartId(null);
+                  setLessonPartDropTarget(null);
+                }}
               >
-                <span className="pb-3 text-center text-sm font-bold text-ink-400">
-                  {index + 1}
-                </span>
+                <div className="flex items-center gap-0.5 self-start">
+                  <button
+                    type="button"
+                    draggable
+                    aria-label={`Drag lesson part ${index + 1}`}
+                    title="Drag to reorder"
+                    className="flex cursor-grab items-center gap-0.5 rounded-lg p-1 text-sm font-bold text-ink-500 hover:bg-ink-950/5 active:cursor-grabbing"
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", part.id);
+                      setDraggedLessonPartId(part.id);
+                    }}
+                    onDragEnd={() => {
+                      setDraggedLessonPartId(null);
+                      setLessonPartDropTarget(null);
+                    }}
+                  >
+                    <GripVertical size={17} /> {index + 1}
+                  </button>
+                  <div className="flex flex-col">
+                    <button
+                      type="button"
+                      disabled={index === 0}
+                      aria-label={`Move lesson part ${index + 1} up`}
+                      title="Move up"
+                      className="rounded p-0.5 text-ink-500 hover:bg-ink-950/5 disabled:cursor-not-allowed disabled:opacity-30"
+                      onClick={() => moveLessonPart(part.id, -1)}
+                    >
+                      <ChevronUp size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={index === plan.lessonParts.length - 1}
+                      aria-label={`Move lesson part ${index + 1} down`}
+                      title="Move down"
+                      className="rounded p-0.5 text-ink-500 hover:bg-ink-950/5 disabled:cursor-not-allowed disabled:opacity-30"
+                      onClick={() => moveLessonPart(part.id, 1)}
+                    >
+                      <ChevronDown size={14} />
+                    </button>
+                  </div>
+                </div>
                 <Field label="Sub topic" error={subTopicErrors}>
                   <Select
                     aria-invalid={subTopicErrors.length > 0}

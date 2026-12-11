@@ -134,6 +134,8 @@ The Ordered Lesson Plan does not repeat a separate Main Topic input. Its Sub Top
 
 Each Sub Topic may appear only once in a Group Plan's Ordered Lesson Plan. A Sub Topic selected in another lesson part remains visible but disabled, and a new lesson part starts with the first unused Sub Topic.
 
+Lesson parts can be reordered after entry by dragging their handles up or down. Move Up and Move Down controls provide the same behavior without dragging. The displayed and stored order is the teaching order used during generation.
+
 **Example.** In November 2026, Development is the main topic for Group 5. The lesson plan for Group 5 is made of Development sub topics, such as Python, Java and SQL, in the order they will be taught.
 
 The order of the steps matters:
