@@ -75,6 +75,7 @@ Support the latest two stable versions of Chrome, Edge, Firefox, and Safari. The
 - Automatic fetching of public holidays from an external service.
 - Real-time collaboration.
 - Meeting links and instructor workload limits, as already excluded by the README.
+- Separate cross-period instructor or group reports and JSON exports. The per-month instructor and group calendars are sufficient filtered views.
 
 These boundaries must be visible to users: browser-local data is not a shared company database.
 

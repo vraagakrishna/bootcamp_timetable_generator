@@ -303,7 +303,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A timetable can be downloaded at any stage, including when it is still invalid or has unresolved flags. Its status and validation issues remain in the JSON.
 - A downloaded master-data or timetable JSON file can be uploaded to populate its corresponding browser data. Every uploaded file is validated before it replaces the matching local data.
 - A timetable depends on the referenced master data. Whenever a timetable is downloaded or uploaded, the application reminds the user to also download or upload **`master_data.json`** so the timetable can be restored and used correctly.
-- Timetables are downloaded and reviewed only as complete planning-period documents. There is no separate instructor JSON download.
+- Timetables are downloaded and reviewed only as complete planning-period documents. The existing per-month instructor and group calendars provide the filtered views; there is no separate instructor or group JSON download.
 
 ---
 
