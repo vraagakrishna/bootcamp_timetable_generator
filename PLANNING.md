@@ -58,7 +58,7 @@ Support the latest two stable versions of Chrome, Edge, Firefox, and Safari. The
 - Master-data management described in the README.
 - Arbitrary past and future planning-period selection.
 - Grouped-month support.
-- Draft, generated, approved, and published monthly plans.
+- Draft, generated, and published monthly plans.
 - Holiday and availability flagging with manual resolution.
 - Automatic timetable generation and useful failure explanations.
 - Calendar, cost, workload, warning, and change-history views.
@@ -207,7 +207,7 @@ Every query and generation operation receives this value explicitly. No domain f
 ### 6.10 Monthly plan
 
 - ID and planning-period key.
-- Lifecycle state: draft, generated, approved, or published.
+- Lifecycle state: draft, generated, or published.
 - Group-plan records.
 - Budget in integer cents.
 - Holiday/availability resolutions.
@@ -255,7 +255,7 @@ Replacement dates must be inside the selected planning period and must be valida
 - Generated teaching and help sessions.
 - Total cost and per-instructor summary.
 - Warnings and diagnostics.
-- Approval/publication status and timestamps.
+- Publication status and timestamps.
 
 Keeping immutable generated revisions makes regeneration auditable and prevents a change in master data from silently rewriting a published historical timetable.
 
@@ -477,10 +477,9 @@ For accurate budget-shortfall messages, calculate a relaxed minimum-cost estimat
 
 - **Draft:** inputs are editable; no current valid generated result is required.
 - **Generated:** a valid revision exists for the exact current input snapshot.
-- **Approved:** the user has reviewed the generated revision.
 - **Published:** designated as the operational timetable and available in final views.
 
-Any change to generation-relevant inputs invalidates the current generated/approved result and returns the plan to draft. Published revisions are not silently mutated.
+Any change to generation-relevant inputs invalidates the current generated result and returns the plan to draft. Published revisions are not silently mutated. There is no separate approval state: the user is responsible for reviewing the generated timetable before selecting Publish.
 
 Publishing immediately downloads the timetable JSON as evidence of the published state. It also locks the budget, Group Plans, and Holiday Flags and removes the Clear Timetable, Save Draft, and Generate Timetable actions. Collapse/Expand and download actions remain available.
 
@@ -538,7 +537,7 @@ Use a guided sequence with persistent status:
 5. Assign optional preferred instructors.
 6. Enter budget and generate.
 7. Review diagnostics, cost, and workload.
-8. Approve and publish.
+8. Review and publish. Review is the user's responsibility; publishing is the explicit confirmation that the timetable is ready for operational use.
 
 After successful generation, collapse every Group Plan by default so its summary remains visible without pushing the generated result further down the page.
 
@@ -684,7 +683,7 @@ For every generated timetable, manually check the invariants that no session is 
 
 At minimum:
 
-1. Create master data, plan a future ordinary month, generate, approve, publish, download, and reload.
+1. Create master data, plan a future ordinary month, generate, review, publish, download, and reload.
 2. Select a past month, reproduce a historical plan, and compare outputs.
 3. Select December or January and reach the same grouped plan and grouped JSON file.
 4. Move a holiday teaching session and verify its help-session cascade.
@@ -793,7 +792,7 @@ Exit criterion: the reference cases produce valid, deterministic, fairly distrib
 
 ### Phase 6: review, publish, reports, and changes
 
-- Add generated revision review, approval, publication, calendars, cost/workload reports, substitutions, and tracking behavior.
+- Add generated revision review, publication, calendars, cost/workload reports, substitutions, and tracking behavior.
 - Snapshot historical display and rate data.
 
 Exit criterion: a published plan stays historically stable and valid changes recalculate cost correctly.

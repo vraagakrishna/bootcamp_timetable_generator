@@ -54,6 +54,7 @@ export function loadTimetable(
       parsed.documentType !== "timetable" ||
       parsed.schemaVersion !== 1 ||
       parsed.period?.key !== period.key ||
+      !["draft", "generated", "published"].includes(parsed.status) ||
       !Array.isArray(parsed.groupPlans) ||
       !Array.isArray(parsed.flags) ||
       !Array.isArray(parsed.diagnostics) ||

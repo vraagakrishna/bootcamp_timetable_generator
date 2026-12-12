@@ -222,7 +222,7 @@ export interface TimetableDocument {
   schemaVersion: 1;
   storageKey: string;
   period: PlanningPeriod;
-  status: "draft" | "generated" | "approved" | "published";
+  status: "draft" | "generated" | "published";
   budgetCents: number;
   groupPlans: TimetableGroupPlan[];
   flags: TimetableFlag[];

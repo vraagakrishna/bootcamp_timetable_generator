@@ -316,7 +316,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 5. Choose the main topic(s) and divide the month into sub topics in teaching order, adding new sub topics if needed, and optionally assign instructors.
 6. Enter the month's budget.
 7. Generate the timetable and review warnings.
-8. Adjust and regenerate if needed, then approve and publish.
+8. Review the generated timetable, adjust and regenerate if needed, then publish it. The user is responsible for completing this review before selecting Publish.
 9. During the month, record one-session replacements and other changes on the timetable.
 
 ---
