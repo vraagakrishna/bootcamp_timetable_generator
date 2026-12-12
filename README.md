@@ -297,6 +297,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 
 - All master data can be downloaded as one valid JSON file. This includes groups, instructors, main topics, sub topics, holidays, month groupings and all other system settings.
 - Master data is stored in the browser under the local storage key **`master_data`**. The downloaded file is named **`master_data.json`**.
+- Master-data changes made in another tab are applied automatically without navigating away, refreshing the page, or discarding an unfinished timetable. This allows a missing holiday, instructor, group, topic, or setting to be added in another tab and become available immediately in Planning.
 - Each planning period's timetable is stored separately. An ordinary month uses the local storage key **`timetable_YYYY-MM`** and downloads as **`timetable_YYYY-MM.json`**.
 - A grouped planning period is still one timetable. Its key and file name include all member months using the canonical period convention, for example **`timetable_2026-12_2027-01`** and **`timetable_2026-12_2027-01.json`**.
 - The timetable JSON contains the month's planning inputs, generated sessions, flags, warnings, publication state and all audit entries for that timetable.

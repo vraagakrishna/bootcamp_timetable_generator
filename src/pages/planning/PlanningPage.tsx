@@ -1442,6 +1442,7 @@ function GroupPlanEditor({
                 <div>
                   <Field
                     label="Preferred instructor"
+                    hint={`Shows teaching instructors who started by ${formatMonth(planningStartMonth)} and can teach this Sub Topic.`}
                     error={preferredInstructorErrors}
                   >
                     <Select

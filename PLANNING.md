@@ -351,7 +351,7 @@ Download is required because clearing site data, using another browser, or chang
 
 ### 7.5 Cross-tab behavior
 
-Listen for browser storage events. If another tab changes the data, warn the user and offer to reload; do not silently overwrite newer state from a stale tab.
+Synchronize `master_data` through a same-origin `BroadcastChannel`, with browser storage events as a fallback. Deduplicate the two signals, validate the received document, and apply a valid change from another tab immediately without reloading the page or replacing the current page's local form/timetable state. Show only a brief informational confirmation. This must allow users to add a missing holiday, instructor, group, topic, or setting in another tab and continue an unfinished timetable with the new master data available. Never replace unsaved timetable inputs with another tab's timetable document.
 
 ## 8. Planning-period and date calculations
 

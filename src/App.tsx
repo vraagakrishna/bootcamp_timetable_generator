@@ -91,6 +91,8 @@ function App() {
       return createDefaultMasterData();
     }
   });
+  const lastMasterDataUpdateRef = useRef(data.metadata.updatedAt);
+  const masterDataChannelRef = useRef<BroadcastChannel | null>(null);
   const [section, setSection] = useState<MasterSection>(readSection);
   const [masterDataOpen, setMasterDataOpen] = useState(() =>
     masterDataNavigation.some((item) => item.id === readSection()),
@@ -152,6 +154,56 @@ function App() {
   }, [toast]);
 
   useEffect(() => {
+    lastMasterDataUpdateRef.current = data.metadata.updatedAt;
+  }, [data.metadata.updatedAt]);
+
+  useEffect(() => {
+    const syncMasterData = (event: StorageEvent) => {
+      if (event.key !== MASTER_DATA_KEY || !event.newValue) return;
+      applyExternalMasterData(event.newValue);
+    };
+    const applyExternalMasterData = (raw: string) => {
+      try {
+        const externalData = parseMasterData(raw);
+        if (
+          externalData.metadata.updatedAt === lastMasterDataUpdateRef.current
+        ) {
+          return;
+        }
+        lastMasterDataUpdateRef.current = externalData.metadata.updatedAt;
+        setData(externalData);
+        setToast({
+          message: "Master data updated from another tab.",
+          tone: "success",
+        });
+      } catch (error) {
+        setToast({
+          message: `Another tab saved invalid master data: ${getErrorMessage(error)}`,
+          tone: "error",
+        });
+      }
+    };
+    const channel =
+      "BroadcastChannel" in window
+        ? new BroadcastChannel("bootcamp-master-data")
+        : null;
+    masterDataChannelRef.current = channel;
+    if (channel) {
+      channel.onmessage = (event: MessageEvent<unknown>) => {
+        applyExternalMasterData(JSON.stringify(event.data));
+      };
+    }
+    window.addEventListener("storage", syncMasterData);
+    return () => {
+      window.removeEventListener("storage", syncMasterData);
+      channel?.close();
+      if (masterDataChannelRef.current === channel) {
+        masterDataChannelRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [section]);
 
@@ -170,7 +222,9 @@ function App() {
       const draft = structuredClone(data);
       mutate(draft);
       const saved = saveMasterData(draft);
+      lastMasterDataUpdateRef.current = saved.metadata.updatedAt;
       setData(saved);
+      masterDataChannelRef.current?.postMessage(saved);
     } catch (error) {
       notify(getErrorMessage(error), "error");
     }
