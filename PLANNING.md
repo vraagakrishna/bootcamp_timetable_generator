@@ -31,19 +31,19 @@ GitHub Actions is the build and deployment mechanism; GitHub Pages is the static
 
 ### 3.2 Selected technology
 
-| Area                 | Decision                                                        | Reason                                                                                                                                                                                                                                   |
-| -------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Language             | TypeScript                                                      | Strong typing is valuable for a rule-heavy data model and date/scheduling logic.                                                                                                                                                         |
-| UI                   | React                                                           | Well-supported component model for forms, calendars, editable tables, and multi-step workflows.                                                                                                                                          |
-| Build tool           | Vite                                                            | Small static build, fast development, straightforward GitHub Pages deployment.                                                                                                                                                           |
-| Routing              | React Router with a GitHub Pages-compatible strategy            | Supports direct navigation between master data, plans, and reports without requiring a server. Hash routing is the simplest reliable choice; history routing is acceptable only if a Pages fallback is configured and manually verified. |
-| State                | A lightweight central store with explicit actions and selectors | Keeps persistence and domain state independent from React components. Zustand is a suitable default; React Context plus reducers is also sufficient if dependencies are to be minimized.                                                 |
-| Persistent data      | Browser `localStorage`, behind a repository/storage interface   | Meets the offline, no-backend requirement and leaves room to replace storage later.                                                                                                                                                      |
-| Dates                | `date-fns` with ISO date strings                                | Avoids mutable date handling and timezone ambiguity while keeping bundle size modest.                                                                                                                                                    |
-| Forms and validation | React Hook Form plus Zod                                        | Shared runtime validation for forms, imports, migrations, and domain boundaries.                                                                                                                                                         |
-| Calendar             | A purpose-built month grid using semantic HTML and CSS          | The required calendar is constrained enough to avoid a large scheduling calendar dependency.                                                                                                                                             |
-| Scheduling           | A deterministic, pure TypeScript constraint solver              | Runs entirely in the browser, can be verified independently from the UI, and can explain why no valid timetable exists.                                                                                                                  |
-| Styling              | Tailwind CSS                                                    | Provides a consistent responsive utility system for forms, tables, calendars, statuses, and accessible interaction states without maintaining a large custom stylesheet.                                                                 |
+| Area                 | Decision                                                        | Reason                                                                                                                                                                                                             |
+| -------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Language             | TypeScript                                                      | Strong typing is valuable for a rule-heavy data model and date/scheduling logic.                                                                                                                                   |
+| UI                   | React                                                           | Well-supported component model for forms, calendars, editable tables, and multi-step workflows.                                                                                                                    |
+| Build tool           | Vite                                                            | Small static build, fast development, straightforward GitHub Pages deployment.                                                                                                                                     |
+| Routing              | React Router with a GitHub Pages-compatible strategy            | Supports direct navigation between master data, plans, and reports without requiring a server. Hash routing is the simplest reliable choice; history routing is acceptable only if a Pages fallback is configured. |
+| State                | A lightweight central store with explicit actions and selectors | Keeps persistence and domain state independent from React components. Zustand is a suitable default; React Context plus reducers is also sufficient if dependencies are to be minimized.                           |
+| Persistent data      | Browser `localStorage`, behind a repository/storage interface   | Meets the offline, no-backend requirement and leaves room to replace storage later.                                                                                                                                |
+| Dates                | `date-fns` with ISO date strings                                | Avoids mutable date handling and timezone ambiguity while keeping bundle size modest.                                                                                                                              |
+| Forms and validation | React Hook Form plus Zod                                        | Shared runtime validation for forms, imports, migrations, and domain boundaries.                                                                                                                                   |
+| Calendar             | A purpose-built month grid using semantic HTML and CSS          | The required calendar is constrained enough to avoid a large scheduling calendar dependency.                                                                                                                       |
+| Scheduling           | A deterministic, pure TypeScript constraint solver              | Runs entirely in the browser, can be verified independently from the UI, and can explain why no valid timetable exists.                                                                                            |
+| Styling              | Tailwind CSS                                                    | Provides a consistent responsive utility system for forms, tables, calendars, statuses, and accessible interaction states without maintaining a large custom stylesheet.                                           |
 
 The first version should be a responsive desktop-first web application. Mobile should support viewing and small edits, but complex timetable construction will target laptop/desktop widths.
 
@@ -619,82 +619,9 @@ If authenticated, shared, or encrypted storage becomes a requirement, a static l
 - Keep solver errors separate from application crashes.
 - Log diagnostic details to the browser console only when they contain no confidential imported content; show user-safe messages in the UI.
 
-## 15. Manual verification strategy
+## 15. Verification ownership
 
-There will be no Playwright, unit, component, or other automated application testing in the first version. Functional and acceptance testing will be performed manually. Formatting, linting, type checking, schema validation at runtime, and production build checks remain engineering safeguards, but they are not substitutes for manual acceptance testing.
-
-Maintain a versioned manual verification checklist with expected results and record the browser, application version, date, tester, and pass/fail outcome for each release candidate.
-
-### 15.1 Domain and scheduling checks
-
-Manually verify:
-
-- planning-period resolution for ordinary and grouped months;
-- programme-month calculation across December/January and leap years;
-- inclusive date ranges and holidays crossing period boundaries;
-- recurring weekday availability and specific ranges;
-- teaching and deduplicated shared-help occurrence derivation;
-- Monday/Wednesday groups producing Tuesday/Thursday/Friday help sessions;
-- Tuesday/Thursday groups producing Monday/Wednesday/Friday help sessions;
-- first-day-of-period help derivation and same-day Group Plan teaching overrides;
-- Friday behavior and end-of-period behavior;
-- holiday move/skip cascades;
-- lesson allocation ordering and totals;
-- merged-group chip behavior;
-- every hard constraint;
-- deterministic fair-allocation selection by repeating the same inputs;
-- budget calculations and integer currency;
-- useful unsatisfiable diagnostics;
-- one-session replacements; and
-- display capitalization.
-
-For every generated timetable, manually check the invariants that no session is outside the period or on a holiday, no instructor is double-booked, every help session has enough instructors, and total cost equals the sum of session-rate snapshots.
-
-### 15.2 Master-data validation checks
-
-- Reject a duplicate main-topic name after trimming and case-insensitive comparison.
-- Reject a duplicate Sub Topic name within the same Main Topic after trimming and case-insensitive comparison, and accept that name under a different Main Topic.
-- Reject a duplicate instructor name after trimming and case-insensitive comparison.
-- Reject a duplicate holiday name after trimming and case-insensitive comparison.
-- Reject a holiday without a category.
-- Confirm referenced master records cannot be deleted and that no archive action exists.
-- Confirm conditional instructor fields and topic/subtopic relationships behave correctly.
-- Toggle weekend timetables off and confirm Saturday/Sunday disappear from instructor and group weekday choices, are disabled in timetable-related calendar inputs, and remain valid in holiday date inputs.
-- Toggle weekend timetables on and confirm Saturday/Sunday become available for timetable-related choices and calendar inputs.
-
-### 15.3 Persistence and JSON file checks
-
-- Start with empty storage and create the expected defaults.
-- Confirm all master data is valid JSON under exactly `master_data`.
-- Confirm each ordinary timetable is valid JSON under exactly `timetable_YYYY-MM`.
-- Confirm a grouped timetable uses one canonical key such as `timetable_2026-12_2027-01`.
-- Reload and confirm saved data remains unchanged.
-- Exercise sequential schema migrations and recovery from corrupt JSON.
-- Download `master_data.json`, inspect its contents, replace local data by uploading it, and confirm equivalence.
-- Download valid, invalid, and unresolved/flagged timetable files and confirm their complete state and audits are preserved.
-- Confirm timetable download and upload both show the `master_data.json` reminder.
-- Upload a timetable without matching master data and confirm it is preserved but clearly blocked with missing dependencies.
-- Confirm an uploaded file's internal period determines its local-storage key.
-- Reject a malformed or wrong-document-type upload without altering existing data.
-- Confirm cross-tab stale-state warnings.
-- Confirm published snapshots remain stable after master-data edits.
-
-### 15.4 Full user scenarios
-
-At minimum:
-
-1. Create master data, plan a future ordinary month, generate, review, publish, download, and reload.
-2. Select a past month, reproduce a historical plan, and compare outputs.
-3. Select December or January and reach the same grouped plan and grouped JSON file.
-4. Move a holiday teaching session and verify its help-session cascade.
-5. Generate an impossible plan, receive an actionable explanation, and download the invalid timetable JSON.
-6. Download `master_data.json` and timetable JSON separately, clear site data, upload both, and recover the same result and audits.
-7. Record a valid one-session replacement and verify cost and audit behavior in the downloaded timetable.
-8. Load the deployed application under the repository subpath and manually verify navigation and reload behavior.
-
-### 15.5 Reference acceptance dataset
-
-Build an invented reference dataset of approximately ten instructors, three groups, and one ordinary month plus a December/January case. Manually calculate expected dates, assignments, and cost. Keep this data free of real names and pay figures and use it for repeatable manual regression checks and product demonstrations.
+There will be no Playwright, unit, component, or other automated application testing in the first version. Automated pull-request validation, lint-check workflows, a documented manual acceptance checklist, and prescribed cross-browser execution are also out of scope. The developer making or pushing a change is responsible for deciding and performing the checks appropriate to that change. Runtime schema validation remains part of the application because it protects user data; the production build remains necessary to create the deployable website.
 
 ## 16. GitHub Actions and GitHub Pages delivery
 
@@ -706,20 +633,13 @@ Build an invented reference dataset of approximately ten instructors, three grou
 - Grant the deployment workflow only the Pages and identity permissions it needs.
 - Use GitHub's deployment environment for Pages and allow one active production deployment at a time.
 
-### 16.2 Pull-request/branch validation workflow
+### 16.2 Validation ownership
 
-On pull requests and pushes to the main branch:
-
-1. Check out the repository.
-2. Set up the pinned Node.js long-term-support version with dependency caching.
-3. Install dependencies using the lockfile's clean-install mode.
-4. Run formatting verification, linting, type checking, and a production build.
-
-No deployment should occur from an untrusted pull request.
+Automated pull-request validation, lint checks, and additional CI quality gates are out of scope. The person pushing the code is responsible for checking it before triggering the deployment pipeline.
 
 ### 16.3 Deployment workflow
 
-After all main-branch checks pass:
+On a push to the deployment branch or a manual workflow trigger:
 
 1. Build with the production Pages base path.
 2. Upload only the static build directory as the Pages artifact.
@@ -728,16 +648,9 @@ After all main-branch checks pass:
 
 Pin actions to trusted major versions or commit SHAs according to the repository's maintenance policy. Keep build and deploy jobs separate so the deploy job receives the minimal permissions.
 
-### 16.4 Manual deployment verification
+### 16.4 Post-deployment verification ownership
 
-After deployment, the release checklist must manually verify:
-
-- the root page and asset URLs load from the repository subpath;
-- client-side navigation works;
-- a direct/reloaded route works under the chosen routing strategy;
-- `master_data` and `timetable_<period>` local-storage documents persist after reload;
-- the app can create and reopen a plan without any network API; and
-- no real or sample-sensitive data is baked into the deployed bundle.
+Post-deployment verification on GitHub Pages is outside the application implementation and release acceptance scope. The person who pushes the code and triggers the deployment pipeline is responsible for manually checking the deployed site, including its repository-subpath behavior.
 
 ## 17. Implementation phases
 
@@ -752,12 +665,12 @@ Exit criterion: no unresolved question changes the core schema or solver interpr
 
 ### Phase 1: foundation and persistence
 
-- Scaffold TypeScript, React, Vite, routing, static checks, and CI.
+- Scaffold TypeScript, React, Vite, and routing.
 - Define domain types, runtime schemas, repository interfaces, migrations, and local storage.
 - Implement `master_data` and per-period timetable JSON download/upload foundations and invented seed data.
-- Configure a minimal GitHub Pages preview/deployment early to expose subpath issues.
+- Configure the GitHub Pages workflow and production base path.
 
-Exit criterion: a static shell deploys, versioned sample data persists under the required keys, and download/upload round-trips pass the manual checklist.
+Exit criterion: a static shell deploys, versioned sample data persists under the required keys, and download/upload round-trips work.
 
 ### Phase 2: master data
 
@@ -799,11 +712,9 @@ Exit criterion: a published plan stays historically stable and valid changes rec
 
 ### Phase 7: hardening and launch
 
-- Complete the manual accessibility, browser, migration, corruption-recovery, storage-size, and full-scenario checklist.
 - Add user-facing master-data download reminders and operating guidance.
-- Validate GitHub Pages production behavior and create a release checklist.
 
-Exit criterion: CI static checks are green, the production artifact passes manual deployment verification, JSON download/upload is demonstrated, and the reference month is accepted by stakeholders.
+Exit criterion: JSON download/upload is demonstrated and the reference month is accepted by stakeholders. Code checks and verification of the deployed GitHub Pages site remain the deployment operator's responsibility.
 
 ## 18. Definition of done for the first release
 
@@ -819,8 +730,7 @@ The release is complete when:
 - An invalid timetable is not published and has useful diagnostics.
 - Calendars, cost, workload, warnings, and optional change history are available.
 - Published history is protected from later master-data changes.
-- The documented manual verification checklist covers critical domain boundaries and main user flows and is completed for the release.
-- GitHub Actions validates changes and deploys a working static site to GitHub Pages.
+- GitHub Actions is configured to build and deploy the static site to GitHub Pages. Pre-deployment code checks and checking the resulting deployment are external manual responsibilities.
 - No real confidential data exists in source control, fixtures, artifacts, or the public site.
 
 ## 19. Product decisions required before or during implementation
@@ -846,18 +756,18 @@ Decisions still required:
 10. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
 11. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
 
-Until answered, the recommendations in this document are the implementation assumptions. Each assumption should be encoded in a short decision record and in the manual verification checklist, making it straightforward to revise safely.
+Until answered, the recommendations in this document are the implementation assumptions. Each assumption should be encoded in a short decision record, making it straightforward to revise safely.
 
 ## 20. Principal risks and mitigations
 
-| Risk                                        | Impact                                   | Mitigation                                                                                                   |
-| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Browser data is cleared or device is lost   | Loss of all operational data             | Required JSON downloads/uploads, master-data reminders, visible last-download status, and clear limitations. |
-| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.      |
-| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions plus repeatable manual boundary checks.                               |
-| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.              |
-| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                             |
-| Master edits rewrite history                | Incorrect historical costs/timetables    | Immutable generated revisions with relevant snapshots.                                                       |
-| GitHub Pages subpath/routing errors         | Site works locally but not in production | Deploy early, configure base path, choose compatible routing, and manually verify the built artifact.        |
-| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.              |
-| Requirements remain ambiguous               | Rework in schema and scheduling          | Resolve Section 19 before solver completion and maintain decision records.                                   |
+| Risk                                        | Impact                                   | Mitigation                                                                                                          |
+| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Browser data is cleared or device is lost   | Loss of all operational data             | Required JSON downloads/uploads, master-data reminders, visible last-download status, and clear limitations.        |
+| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.             |
+| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions and developer-selected checks appropriate to each change.                    |
+| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.                     |
+| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                                    |
+| Master edits rewrite history                | Incorrect historical costs/timetables    | Immutable generated revisions with relevant snapshots.                                                              |
+| GitHub Pages subpath/routing errors         | Site works locally but not in production | Configure the base path and compatible routing; the person triggering deployment manually checks the deployed site. |
+| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.                     |
+| Requirements remain ambiguous               | Rework in schema and scheduling          | Resolve Section 19 before solver completion and maintain decision records.                                          |
