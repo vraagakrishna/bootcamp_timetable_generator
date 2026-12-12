@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-A bootcamp runs groups (cohorts) that each stay for 7 months. The team builds the monthly teaching and help-session timetable by hand, which is slow and error-prone, because it must respect instructor availability, roles, topics and holidays.
+A bootcamp runs groups (cohorts) from a recorded start month. The team builds the monthly teaching and help-session timetable by hand, which is slow and error-prone, because it must respect instructor availability, roles, topics and holidays.
 
 This application captures master data (topics, instructors, groups, holidays, settings) and each month's details, then **generates the monthly timetable automatically** and flags anything that needs a human decision.
 
@@ -15,7 +15,7 @@ This document describes the problem and the solution only. It does not choose a 
 | Term                 | Meaning                                                                                                                                                        |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Instructor**       | A person who teaches, runs help sessions, or both.                                                                                                             |
-| **Group**            | A cohort of students. Each group stays for 7 months. A new group does not have to start every month.                                                           |
+| **Group**            | A cohort of students with a recorded start month. There is no hard limit on how many programme months it can be taught.                                        |
 | **Merged groups**    | Two or more groups that attend the same teaching sessions together.                                                                                            |
 | **Main Topic**       | The subject area, for example Development. A month has one or more main topics. A main topic is never taught on its own. It is always divided into sub topics. |
 | **Sub Topic**        | A specific subject within a main topic, for example Python, Java or SQL. The lesson plan is built from sub topics.                                             |
@@ -71,7 +71,7 @@ Information that does not change from month to month.
 | Start month             | The month and year the group started, selected with one month picker. **Can be in the past.**                                                |
 | Preferred teaching days | A standard pattern (**Monday and Wednesday**, or **Tuesday and Thursday**), or individually chosen weekdays. Used as the default each month. |
 
-Groups are **never removed automatically**, even after their 7 months are finished. The user can delete a group manually.
+Groups are **never removed automatically**, and no maximum programme month is enforced. The user can delete a group manually.
 
 ### 3.5 Holidays
 
@@ -87,7 +87,7 @@ Groups are **never removed automatically**, even after their 7 months are finish
 - A configurable list of months that **count together as one month**.
 - **December and January together count as one month** by default.
 - This is configurable in master data, so the user can change it or add other groupings.
-- A grouped month counts as **one programme month** for every group, is planned once (one set of monthly details, one lesson count, one budget), and shows both months on the calendar.
+- A grouped period counts as **one programme month** for every group, is planned once (one set of monthly details, one lesson count, one budget), and shows all member months on the calendar. Its member months use positional labels: for example, if December 2026 and January 2027 are programme Month 8, they display as **Month 8.1** and **Month 8.2** respectively.
 
 ### 3.7 System Settings
 
@@ -119,7 +119,7 @@ Captured for each month being planned (or grouped month, such as December and Ja
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Month           | **Chosen by the user.** Any past or future month can be selected, allowing advance planning and back-testing of previous months. The timetable covers only the selected month. If it belongs to a configured month grouping, selecting any month in that grouping opens and plans the **whole grouped period once**.                                                                                                                                                  |
 | Groups          | **Chip input** of group numbers picked from Data Set 1. Groups whose start month is after the planning period's start month are not shown and cannot be selected. Several groups in one record means they are **merged** and share the same data.                                                                                                                                                                                                                     |
-| Programme month | Shown automatically from each group's start month, for example **Month 4** or **Month 6**, using the month groupings from master data.                                                                                                                                                                                                                                                                                                                                |
+| Programme month | Calculated automatically with no maximum. The group's start month is **Month 1**, and each ordinary month advances the number. Months in one combined period share the same number and add their position, such as December **Month 8.1** and January **Month 8.2**.                                                                                                                                                                                                  |
 | Teaching days   | Defaults to the preferred weekdays from Data Set 1. For this planning period, the user can use recurring weekdays, add individual teaching dates, or combine both. This supports different teaching-day patterns in different weeks without changing Data Set 1. Group Plan changes never rewrite the group's preferred teaching days. Duplicate dates are counted once; Fridays remain reserved for help sessions and weekend dates follow the System Settings rule. |
 | Main topic(s)   | One or more main topics for the month, within the limit in the system settings.                                                                                                                                                                                                                                                                                                                                                                                       |
 | Lesson plan     | The month divided into sub topics, in teaching order (see 4.2).                                                                                                                                                                                                                                                                                                                                                                                                       |

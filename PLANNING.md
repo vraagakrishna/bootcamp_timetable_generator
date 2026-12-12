@@ -156,7 +156,7 @@ Role-dependent fields must be rejected or cleared consistently when a role is re
 - Start month and year, captured with one month-picker control and stored as `YYYY-MM`.
 - Preferred teaching weekdays.
 
-Groups are not automatically removed after seven programme months. Programme-month calculation is derived for the selected period using month-grouping rules.
+Groups are not automatically removed and there is no maximum programme month. Programme-month calculation is derived for the selected period using month-grouping rules.
 
 There is no archiving feature. Deletion is permanent and must be blocked while a master record is referenced by another master record or an active timetable plan, unless the user first removes those references. Topic and Sub Topic references found only in generated revision history do not block deletion.
 
@@ -370,9 +370,9 @@ For grouped periods, selecting either member month opens the same plan. The user
 
 ### 8.2 Programme-month calculation
 
-Convert the group start month and selected planning period into an ordered sequence of programme periods, applying all effective month groupings. The start period is programme Month 1. A grouped period advances the count once, not once per calendar month.
+Convert the group start month and selected planning period into an ordered sequence of programme periods, applying all effective month groupings. The group start month is programme Month 1, and ordinary months then advance by one with no maximum. A grouped period advances the whole-number count once, not once per member month. Display each grouped member with a positional suffix: the first member is `.1`, the second is `.2`, and so on. For example, a group starting in May 2026 has May as Month 1, June as Month 2, July as Month 3, and a December 2026/January 2027 combined period as Month 8.1 and Month 8.2.
 
-The Group Plan selector must exclude groups whose start month is after the planning period's start month. Preferred-instructor selectors must apply the same rule to instructors. Generation must also reject stale or imported group references that precede the group's start month. The UI should still display when a group is beyond Month 7 but must not delete it automatically; that separate case remains a validation warning until the product team confirms the rule.
+The Group Plan selector must exclude groups whose start month is after the planning period's start month. Preferred-instructor selectors must apply the same rule to instructors. Generation must also reject stale or imported group references that precede the group's start month. Groups remain eligible beyond any particular programme-month number.
 
 ### 8.3 Timezone rules
 
@@ -840,13 +840,12 @@ Decisions still required:
 3. Confirm that two main topics share one ordered sequence of lesson parts.
 4. When a teaching date at the end of the selected period would produce a help date outside the period, confirm that the help occurrence is omitted rather than moved or flagged.
 5. When a holiday occurrence is skipped, confirm that the number of lessons decreases and the lesson plan must be reallocated.
-6. May groups after programme Month 7 be included deliberately, or must generation reject them?
-7. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
-8. Define which generated revisions and publication snapshots remain when change tracking is disabled.
-9. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
-10. Define the initial and ongoing range of prefilled South African public holidays.
-11. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
-12. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
+6. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
+7. Define which generated revisions and publication snapshots remain when change tracking is disabled.
+8. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
+9. Define the initial and ongoing range of prefilled South African public holidays.
+10. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
+11. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
 
 Until answered, the recommendations in this document are the implementation assumptions. Each assumption should be encoded in a short decision record and in the manual verification checklist, making it straightforward to revise safely.
 

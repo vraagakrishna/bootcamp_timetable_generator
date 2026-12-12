@@ -51,6 +51,7 @@ import {
 import {
   addDays,
   enumerateDates,
+  programmeMonthLabels,
   resolvePlanningPeriod,
   weekdayForDate,
 } from "../../timetable/dates";
@@ -58,6 +59,7 @@ import type {
   LessonPlanPart,
   HelpSession,
   MasterData,
+  PlanningPeriod,
   TimetableDocument,
   TimetableDiagnostic,
   TimetableFlag,
@@ -576,6 +578,7 @@ export function PlanningPage({
               notify={notify}
               periodStart={timetable.period.startDate}
               periodEnd={timetable.period.endDate}
+              period={timetable.period}
               lessonCount={analysis.lessonCounts[plan.id] ?? 0}
               diagnostics={timetable.diagnostics.filter(
                 (item) => item.groupPlanId === plan.id,
@@ -698,6 +701,7 @@ function GroupPlanEditor({
   notify,
   periodStart,
   periodEnd,
+  period,
   lessonCount,
   diagnostics,
   isCollapsed,
@@ -715,6 +719,7 @@ function GroupPlanEditor({
   notify: (message: string, tone?: "success" | "error") => void;
   periodStart: string;
   periodEnd: string;
+  period: PlanningPeriod;
   lessonCount: number;
   diagnostics: TimetableDiagnostic[];
   isCollapsed: boolean;
@@ -886,9 +891,22 @@ function GroupPlanEditor({
         first.startMonth.localeCompare(second.startMonth) ||
         first.number.localeCompare(second.number, "en-ZA", { numeric: true }),
     );
-  const selectedGroups = groupsByStartMonth
-    .filter((group) => plan.groupIds.includes(group.id))
-    .map((group) => group.number);
+  const selectedGroupRecords = groupsByStartMonth.filter((group) =>
+    plan.groupIds.includes(group.id),
+  );
+  const selectedGroups = selectedGroupRecords.map((group) => group.number);
+  const programmeMonths = selectedGroupRecords.map((group) => {
+    const labels = programmeMonthLabels(
+      group.startMonth,
+      period,
+      data.monthGroupings,
+    );
+    return `${group.number}: ${labels
+      .map(({ month, label }) =>
+        period.months.length > 1 ? `${formatMonth(month)} — ${label}` : label,
+      )
+      .join(", ")}`;
+  });
   const selectedTeachingDays = weekdays.filter((day) =>
     plan.teachingWeekdays.includes(day),
   );
@@ -923,6 +941,13 @@ function GroupPlanEditor({
     {
       label: "Teaching days",
       value: teachingScheduleSummary || "None selected",
+    },
+    {
+      label: "Programme month",
+      value:
+        programmeMonths.length > 0
+          ? programmeMonths.join(" · ")
+          : "Select a group",
     },
     {
       label: "Main topics",

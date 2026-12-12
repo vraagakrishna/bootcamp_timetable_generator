@@ -110,3 +110,45 @@ export function resolvePlanningPeriod(
     monthGroupingId: grouping?.id ?? null,
   };
 }
+
+function nextMonth(value: string): string {
+  const [year, month] = value.split("-").map(Number);
+  return month === 12 ? monthValue(year + 1, 1) : monthValue(year, month + 1);
+}
+
+export function programmeMonthLabels(
+  groupStartMonth: string,
+  period: PlanningPeriod,
+  groupings: MonthGrouping[],
+): Array<{ month: string; label: string }> {
+  const lastPeriodMonth = period.months.at(-1);
+  if (!lastPeriodMonth || groupStartMonth > lastPeriodMonth) return [];
+
+  let programmeMonth = 0;
+  const programmeMonthByPeriod = new Map<string, number>();
+  const labels: Array<{ month: string; label: string }> = [];
+
+  for (
+    let month = groupStartMonth;
+    month <= lastPeriodMonth;
+    month = nextMonth(month)
+  ) {
+    const resolved = resolvePlanningPeriod(month, groupings);
+    if (!programmeMonthByPeriod.has(resolved.key)) {
+      programmeMonth += 1;
+      programmeMonthByPeriod.set(resolved.key, programmeMonth);
+    }
+    if (!period.months.includes(month)) continue;
+    const memberIndex = period.months.indexOf(month);
+    const resolvedProgrammeMonth = programmeMonthByPeriod.get(resolved.key)!;
+    labels.push({
+      month,
+      label:
+        period.months.length > 1
+          ? `Month ${resolvedProgrammeMonth}.${memberIndex + 1}`
+          : `Month ${resolvedProgrammeMonth}`,
+    });
+  }
+
+  return labels;
+}
