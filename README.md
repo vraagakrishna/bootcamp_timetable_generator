@@ -272,8 +272,12 @@ If an instructor in charge of a sub topic part is not available on a session day
 ### 9.3 Changes after publishing
 
 - A published timetable **can be changed**.
-- When the "Track timetable changes" setting is **on**, each change is recorded (who changed what, and when).
-- The setting is **configurable**. When it is **off**, only the **final updated timetable** is shown. No record of the changes is kept.
+- Publishing automatically downloads the timetable JSON as a point-in-time evidence file.
+- After publication, the budget, Group Plans, and Holiday Flags are read-only. The Clear Timetable, Save Draft, and Generate Timetable actions are no longer available.
+- An instructor may be replaced for one published teaching or Help Session, whether that session is in the past or future. For a Help Session, choose which assigned instructor is being replaced. The replacement does not update instructor master data.
+- Every post-publication change creates a new timetable revision and audit entry, even when "Track timetable changes" is off.
+- The published timetable displays a visible change-history panel containing the publication and every instructor substitution with its timestamp and summary.
+- "Track timetable changes" controls draft and generated history only; it stops applying as soon as the timetable is published.
 - A timetable must keep its current generated result in the `revisions` collection because that is where generated sessions are stored. With tracking off, regeneration replaces that collection with only the new current result and clears the timetable's audit entries; older revisions are not retained.
 - Historical generated revisions do not block deletion of a Main Topic or Sub Topic. Deletion is blocked only while the Topic or Sub Topic is referenced by a current Group Plan or another required master-data relationship.
 
@@ -288,7 +292,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 - The number of sessions per instructor for the month.
 - An on-demand JSON timetable for one instructor containing that instructor's sessions across all saved planning periods.
 - A list of flagged days, warnings and rule violations.
-- The change history, when tracking is on.
+- The change history while tracking is on, plus every change made after publication regardless of that setting.
 
 ### 10.1 Download, Upload and Browser Storage
 

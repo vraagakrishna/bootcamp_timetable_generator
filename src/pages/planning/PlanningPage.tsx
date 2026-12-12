@@ -56,12 +56,14 @@ import {
 } from "../../timetable/dates";
 import type {
   LessonPlanPart,
+  HelpSession,
   MasterData,
   TimetableDocument,
   TimetableDiagnostic,
   TimetableFlag,
   TimetableGroupPlan,
   TimetableSession,
+  TeachingSession,
 } from "../../types";
 import { focusFirstInvalidField, useUnsavedChanges } from "../master/shared";
 
@@ -145,6 +147,7 @@ export function PlanningPage({
   const currentRevision = timetable.revisions.find(
     (revision) => revision.id === timetable.currentRevisionId,
   );
+  const isPublished = timetable.status === "published";
   const allGroupPlansCollapsed =
     timetable.groupPlans.length > 0 &&
     timetable.groupPlans.every((plan) => collapsedGroupPlanIds.has(plan.id));
@@ -270,6 +273,149 @@ export function PlanningPage({
     notify("Timetable downloaded. Remember to also download master_data.json.");
   };
 
+  const publishCurrent = () => {
+    if (!currentRevision || timetable.status !== "generated") return;
+    if (
+      !window.confirm(
+        `Publish the ${timetable.period.label} timetable? Planning inputs will be locked.`,
+      )
+    ) {
+      return;
+    }
+    const published = saveTimetable(
+      { ...timetable, status: "published" },
+      "published",
+      `Published revision ${currentRevision.revisionNumber}.`,
+      true,
+    );
+    setTimetable(published);
+    setDirty(false);
+    downloadTimetable(published);
+    notify(
+      "Timetable published and downloaded. Remember to also download master_data.json.",
+    );
+  };
+
+  const replaceSessionInstructor = (
+    sessionId: string,
+    currentInstructorId: string,
+    replacementInstructorId: string,
+  ): boolean => {
+    if (!currentRevision || timetable.status !== "published") return false;
+    const session = currentRevision.sessions.find(
+      (item) => item.id === sessionId,
+    );
+    const currentInstructor =
+      session?.type === "teaching"
+        ? session.instructorId === currentInstructorId
+          ? {
+              id: session.instructorId,
+              name: session.instructorName,
+              rateCents: session.rateCents,
+            }
+          : undefined
+        : session?.instructors.find((item) => item.id === currentInstructorId);
+    const replacement = eligibleReplacementInstructors(
+      session,
+      currentInstructorId,
+      currentRevision.sessions,
+      data,
+    ).find((instructor) => instructor.id === replacementInstructorId);
+    const replacementRateCents =
+      session?.type === "teaching"
+        ? replacement?.teachingRateCents
+        : replacement?.helpRateCents;
+    if (
+      !session ||
+      !currentInstructor ||
+      !replacement ||
+      replacementRateCents === null ||
+      replacementRateCents === undefined
+    ) {
+      notify("Choose an available instructor for this session.", "error");
+      return false;
+    }
+
+    const sessions = currentRevision.sessions.map((item) => {
+      if (item.id !== session.id) return item;
+      if (item.type === "teaching") {
+        return {
+          ...item,
+          instructorId: replacement.id,
+          instructorName: replacement.name,
+          rateCents: replacementRateCents,
+        };
+      }
+      return {
+        ...item,
+        instructorIds: item.instructorIds.map((id) =>
+          id === currentInstructorId ? replacement.id : id,
+        ),
+        instructors: item.instructors.map((instructor) =>
+          instructor.id === currentInstructorId
+            ? {
+                id: replacement.id,
+                name: replacement.name,
+                rateCents: replacementRateCents,
+              }
+            : instructor,
+        ),
+      };
+    });
+    const totalCostCents =
+      currentRevision.totalCostCents -
+      currentInstructor.rateCents +
+      replacementRateCents;
+    if (totalCostCents > timetable.budgetCents) {
+      notify("This replacement would exceed the maximum budget.", "error");
+      return false;
+    }
+
+    const instructorSessionCounts: Record<string, number> = {};
+    sessions.forEach((item) => {
+      const instructorIds =
+        item.type === "teaching" ? [item.instructorId] : item.instructorIds;
+      instructorIds.forEach((id) => {
+        instructorSessionCounts[id] = (instructorSessionCounts[id] ?? 0) + 1;
+      });
+    });
+    const revisionNumber =
+      Math.max(0, ...timetable.revisions.map((item) => item.revisionNumber)) +
+      1;
+    const replacementRevision = {
+      ...currentRevision,
+      id: createId("revision"),
+      revisionNumber,
+      generatedAt: new Date().toISOString(),
+      sessions,
+      totalCostCents,
+      instructorSessionCounts,
+      fairnessEligibleInstructorIds: [
+        ...new Set([
+          ...(currentRevision.fairnessEligibleInstructorIds ?? []),
+          replacement.id,
+        ]),
+      ],
+    };
+    const updated = saveTimetable(
+      {
+        ...timetable,
+        status: "published",
+        revisions: [...timetable.revisions, replacementRevision],
+        currentRevisionId: replacementRevision.id,
+      },
+      "instructor_replaced",
+      session.type === "teaching"
+        ? `Replaced ${currentInstructor.name} with ${replacement.name} for ${session.mainTopicName}: ${session.subTopicName} on ${formatDateWithWeekday(session.date)}.`
+        : `Replaced ${currentInstructor.name} with ${replacement.name} for the Help Session on ${formatDateWithWeekday(session.date)}.`,
+      true,
+    );
+    setTimetable(updated);
+    setDirty(false);
+    notify("Instructor replaced and the published change was audited.");
+    return true;
+  };
+
   const clearCurrentTimetable = () => {
     const confirmed = window.confirm(
       `Clear the ${timetable.period.label} timetable? This cannot be undone.`,
@@ -306,18 +452,29 @@ export function PlanningPage({
         description="Build a monthly or grouped-period plan, resolve holiday flags, and generate a fair, clash-free instructor allocation without exceeding the budget."
         action={
           <div className="flex flex-wrap gap-2">
-            <Button variant="danger" onClick={clearCurrentTimetable}>
-              <Trash2 size={18} /> Clear Timetable
-            </Button>
+            {!isPublished && (
+              <Button variant="danger" onClick={clearCurrentTimetable}>
+                <Trash2 size={18} /> Clear Timetable
+              </Button>
+            )}
             <Button variant="secondary" onClick={downloadCurrent}>
               <Download size={18} /> Download JSON
             </Button>
-            <Button variant="secondary" onClick={saveDraft}>
-              <Save size={18} /> Save Draft
-            </Button>
-            <Button onClick={generate}>
-              <Sparkles size={18} /> Generate Timetable
-            </Button>
+            {!isPublished && (
+              <>
+                <Button variant="secondary" onClick={saveDraft}>
+                  <Save size={18} /> Save Draft
+                </Button>
+                <Button onClick={generate}>
+                  <Sparkles size={18} /> Generate Timetable
+                </Button>
+                {timetable.status === "generated" && currentRevision && (
+                  <Button onClick={publishCurrent}>
+                    <CalendarCheck size={18} /> Publish
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         }
       />
@@ -345,6 +502,7 @@ export function PlanningPage({
               type="number"
               min="0"
               step="0.01"
+              disabled={isPublished}
               aria-invalid={budgetErrors.length > 0}
               value={(timetable.budgetCents / 100).toString()}
               onChange={(event) =>
@@ -410,6 +568,7 @@ export function PlanningPage({
                 (item) => item.groupPlanId === plan.id,
               )}
               isCollapsed={collapsedGroupPlanIds.has(plan.id)}
+              readOnly={isPublished}
               groupIdsAssignedToOtherPlans={
                 new Set(
                   timetable.groupPlans
@@ -455,19 +614,23 @@ export function PlanningPage({
           ))}
         </div>
 
-        <Button
-          variant="secondary"
-          className="mt-5"
-          aria-invalid={groupPlanErrors.length > 0}
-          onClick={() =>
-            replaceTimetable((draft) => {
-              draft.groupPlans.push(blankGroupPlan());
-            })
-          }
-        >
-          <Plus size={18} /> Add Group Plan
-        </Button>
-        <FieldError messages={groupPlanErrors} />
+        {!isPublished && (
+          <>
+            <Button
+              variant="secondary"
+              className="mt-5"
+              aria-invalid={groupPlanErrors.length > 0}
+              onClick={() =>
+                replaceTimetable((draft) => {
+                  draft.groupPlans.push(blankGroupPlan());
+                })
+              }
+            >
+              <Plus size={18} /> Add Group Plan
+            </Button>
+            <FieldError messages={groupPlanErrors} />
+          </>
+        )}
       </Card>
 
       <HolidayFlags
@@ -475,6 +638,7 @@ export function PlanningPage({
         timetable={timetable}
         data={data}
         diagnostics={timetable.diagnostics}
+        readOnly={isPublished}
         onUpdate={updateFlags}
       />
 
@@ -491,6 +655,7 @@ export function PlanningPage({
           revision={currentRevision}
           data={data}
           timetable={timetable}
+          onReplaceInstructor={replaceSessionInstructor}
           onDownload={() => {
             downloadTimetable(timetable);
             notify(
@@ -523,6 +688,7 @@ function GroupPlanEditor({
   lessonCount,
   diagnostics,
   isCollapsed,
+  readOnly,
   groupIdsAssignedToOtherPlans,
   onToggleCollapsed,
   onUpdate,
@@ -539,6 +705,7 @@ function GroupPlanEditor({
   lessonCount: number;
   diagnostics: TimetableDiagnostic[];
   isCollapsed: boolean;
+  readOnly: boolean;
   groupIdsAssignedToOtherPlans: Set<string>;
   onToggleCollapsed: () => void;
   onUpdate: (mutate: (plan: TimetableGroupPlan) => void) => void;
@@ -733,9 +900,7 @@ function GroupPlanEditor({
   const hasUnusedSubTopics = selectedTopicRecords.some((topic) =>
     topic.subTopics.some((subTopic) => !usedSubTopicIds.has(subTopic.id)),
   );
-  const hasBlankLessonPart = plan.lessonParts.some(
-    (part) => !part.subTopicId,
-  );
+  const hasBlankLessonPart = plan.lessonParts.some((part) => !part.subTopicId);
   const summaryItems = [
     {
       label: "Groups",
@@ -810,13 +975,15 @@ function GroupPlanEditor({
               </>
             )}
           </Button>
-          <Button
-            variant="ghost"
-            onClick={onRemove}
-            aria-label="Remove group plan"
-          >
-            <Trash2 size={18} /> Remove
-          </Button>
+          {!readOnly && (
+            <Button
+              variant="ghost"
+              onClick={onRemove}
+              aria-label="Remove group plan"
+            >
+              <Trash2 size={18} /> Remove
+            </Button>
+          )}
         </div>
       </div>
 
@@ -831,7 +998,12 @@ function GroupPlanEditor({
         ))}
       </div>
 
-      <div id={`group-plan-${plan.id}-details`} hidden={isCollapsed}>
+      <fieldset
+        id={`group-plan-${plan.id}-details`}
+        hidden={isCollapsed}
+        disabled={readOnly}
+        className="m-0 min-w-0 border-0 p-0"
+      >
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <Field
             label="Groups"
@@ -1373,7 +1545,7 @@ function GroupPlanEditor({
             );
           })}
         </div>
-      </div>
+      </fieldset>
     </Card>
   );
 }
@@ -1383,12 +1555,14 @@ function HolidayFlags({
   timetable,
   data,
   diagnostics,
+  readOnly,
   onUpdate,
 }: {
   flags: TimetableFlag[];
   timetable: TimetableDocument;
   data: MasterData;
   diagnostics: TimetableDiagnostic[];
+  readOnly: boolean;
   onUpdate: (
     occurrenceIds: string[],
     update: Partial<Pick<TimetableFlag, "decision" | "replacementDate">>,
@@ -1425,7 +1599,10 @@ function HolidayFlags({
           </p>
         </div>
       </div>
-      <div className="mt-5 space-y-4">
+      <fieldset
+        disabled={readOnly}
+        className="m-0 mt-5 min-w-0 space-y-4 border-0 p-0"
+      >
         {holidayGroups.map(({ key, holiday, flags: holidayFlags }) => {
           const errorsForFlag = (flag: TimetableFlag) =>
             diagnostics.filter(
@@ -1600,7 +1777,7 @@ function HolidayFlags({
             </div>
           );
         })}
-      </div>
+      </fieldset>
     </Card>
   );
 }
@@ -1727,6 +1904,52 @@ function sessionTimeLabel(
   return `${session.startTime}–${session.endTime} · ${session.timezone}`;
 }
 
+function instructorUnavailableOnDate(
+  instructor: MasterData["instructors"][number],
+  date: string,
+): boolean {
+  return (
+    instructor.startMonth > date.slice(0, 7) ||
+    instructor.unavailableWeekdays.includes(weekdayForDate(date)) ||
+    instructor.unavailableRanges.some(
+      (range) => range.startDate <= date && range.endDate >= date,
+    )
+  );
+}
+
+function eligibleReplacementInstructors(
+  session: TimetableSession | undefined,
+  currentInstructorId: string,
+  sessions: TimetableSession[],
+  data: MasterData,
+) {
+  if (!session) return [];
+  const busyInstructorIds = new Set(
+    sessions
+      .filter((item) => item.id !== session.id && item.date === session.date)
+      .flatMap((item) =>
+        item.type === "teaching" ? [item.instructorId] : item.instructorIds,
+      ),
+  );
+  return data.instructors
+    .filter(
+      (instructor) =>
+        instructor.id !== currentInstructorId &&
+        !(
+          session.type === "help" &&
+          session.instructorIds.includes(instructor.id)
+        ) &&
+        (session.type === "teaching"
+          ? instructor.roles.teaching &&
+            instructor.teachingRateCents !== null &&
+            instructor.teachableSubTopicIds.includes(session.subTopicId)
+          : instructor.roles.help && instructor.helpRateCents !== null) &&
+        !instructorUnavailableOnDate(instructor, session.date) &&
+        !busyInstructorIds.has(instructor.id),
+    )
+    .sort((first, second) => first.name.localeCompare(second.name));
+}
+
 type PlanningWeek = [string, string[]];
 
 function sessionsByPlanningWeek(
@@ -1762,11 +1985,17 @@ function GeneratedResult({
   data,
   timetable,
   onDownload,
+  onReplaceInstructor,
 }: {
   revision: TimetableDocument["revisions"][number];
   data: MasterData;
   timetable: TimetableDocument;
   onDownload: () => void;
+  onReplaceInstructor: (
+    sessionId: string,
+    currentInstructorId: string,
+    replacementInstructorId: string,
+  ) => boolean;
 }) {
   const [instructorSummariesCollapsed, setInstructorSummariesCollapsed] =
     useState(false);
@@ -1889,7 +2118,11 @@ function GeneratedResult({
               <CalendarCheck size={22} />
             </div>
             <div>
-              <h2 className="text-xl font-semibold">Generated Timetable</h2>
+              <h2 className="text-xl font-semibold">
+                {timetable.status === "published"
+                  ? "Published Timetable"
+                  : "Generated Timetable"}
+              </h2>
               <p className="text-sm text-ink-600">
                 Revision {revision.revisionNumber} · {revision.sessions.length}{" "}
                 sessions
@@ -1908,10 +2141,13 @@ function GeneratedResult({
           </Button>
         </div>
         <Notice tone="success">
-          All hard rules passed: no holiday sessions, unavailable instructors,
-          double bookings, missing help coverage or budget overrun were found.
-          Instructor workload and earnings were balanced across eligible staff.
+          {timetable.status === "published"
+            ? "This timetable is published. Planning inputs are locked; instructor substitutions remain available and are always audited."
+            : "All hard rules passed: no holiday sessions, unavailable instructors, double bookings, missing help coverage or budget overrun were found. Instructor workload and earnings were balanced across eligible staff."}
         </Notice>
+        {timetable.status === "published" && (
+          <PublishedAuditHistory audits={timetable.audits} />
+        )}
         <div className="mt-5 rounded-2xl border border-ink-950/10 bg-paper p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -2098,6 +2334,14 @@ function GeneratedResult({
                                   {session.subTopicName} ·{" "}
                                   {session.instructorName}
                                 </span>
+                                {timetable.status === "published" && (
+                                  <PublishedInstructorReplacement
+                                    session={session}
+                                    sessions={revision.sessions}
+                                    data={data}
+                                    onReplace={onReplaceInstructor}
+                                  />
+                                )}
                               </>
                             ) : (
                               <>
@@ -2116,6 +2360,14 @@ function GeneratedResult({
                                     .map((item) => item.name)
                                     .join(", ")}
                                 </span>
+                                {timetable.status === "published" && (
+                                  <PublishedHelpInstructorReplacement
+                                    session={session}
+                                    sessions={revision.sessions}
+                                    data={data}
+                                    onReplace={onReplaceInstructor}
+                                  />
+                                )}
                               </>
                             )}
                           </div>
@@ -2135,6 +2387,207 @@ function GeneratedResult({
         </div>
       </Card>
     </div>
+  );
+}
+
+function PublishedInstructorReplacement({
+  session,
+  sessions,
+  data,
+  onReplace,
+}: {
+  session: TeachingSession;
+  sessions: TimetableSession[];
+  data: MasterData;
+  onReplace: (
+    sessionId: string,
+    currentInstructorId: string,
+    replacementInstructorId: string,
+  ) => boolean;
+}) {
+  const [replacementInstructorId, setReplacementInstructorId] = useState("");
+  const eligibleInstructors = eligibleReplacementInstructors(
+    session,
+    session.instructorId,
+    sessions,
+    data,
+  );
+
+  return (
+    <details className="mt-3 rounded-lg bg-white/10 p-2.5">
+      <summary className="cursor-pointer font-semibold">
+        Assign another instructor
+      </summary>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <Select
+          className="text-ink-950"
+          aria-label={`Replacement instructor for ${session.mainTopicName}: ${session.subTopicName} on ${session.date}`}
+          value={replacementInstructorId}
+          onChange={(event) => setReplacementInstructorId(event.target.value)}
+        >
+          <option value="">Choose an available instructor</option>
+          {eligibleInstructors.map((instructor) => (
+            <option key={instructor.id} value={instructor.id}>
+              {instructor.name}
+            </option>
+          ))}
+        </Select>
+        <Button
+          variant="secondary"
+          disabled={!replacementInstructorId}
+          onClick={() => {
+            if (
+              onReplace(
+                session.id,
+                session.instructorId,
+                replacementInstructorId,
+              )
+            ) {
+              setReplacementInstructorId("");
+            }
+          }}
+        >
+          Save replacement
+        </Button>
+      </div>
+      {eligibleInstructors.length === 0 && (
+        <p className="mt-2 text-sm text-white/85">
+          No other qualified instructor is available for this session.
+        </p>
+      )}
+    </details>
+  );
+}
+
+function PublishedHelpInstructorReplacement({
+  session,
+  sessions,
+  data,
+  onReplace,
+}: {
+  session: HelpSession;
+  sessions: TimetableSession[];
+  data: MasterData;
+  onReplace: (
+    sessionId: string,
+    currentInstructorId: string,
+    replacementInstructorId: string,
+  ) => boolean;
+}) {
+  const [currentInstructorId, setCurrentInstructorId] = useState("");
+  const [replacementInstructorId, setReplacementInstructorId] = useState("");
+  const eligibleInstructors = eligibleReplacementInstructors(
+    session,
+    currentInstructorId,
+    sessions,
+    data,
+  );
+
+  return (
+    <details className="mt-3 rounded-lg bg-white/10 p-2.5">
+      <summary className="cursor-pointer font-semibold">
+        Assign another instructor
+      </summary>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <Select
+          className="text-ink-950"
+          aria-label={`Help instructor to replace on ${session.date}`}
+          value={currentInstructorId}
+          onChange={(event) => {
+            setCurrentInstructorId(event.target.value);
+            setReplacementInstructorId("");
+          }}
+        >
+          <option value="">Choose instructor to replace</option>
+          {session.instructors.map((instructor) => (
+            <option key={instructor.id} value={instructor.id}>
+              {instructor.name}
+            </option>
+          ))}
+        </Select>
+        <Select
+          className="text-ink-950"
+          aria-label={`Replacement help instructor on ${session.date}`}
+          disabled={!currentInstructorId}
+          value={replacementInstructorId}
+          onChange={(event) => setReplacementInstructorId(event.target.value)}
+        >
+          <option value="">Choose an available replacement</option>
+          {eligibleInstructors.map((instructor) => (
+            <option key={instructor.id} value={instructor.id}>
+              {instructor.name}
+            </option>
+          ))}
+        </Select>
+      </div>
+      <Button
+        variant="secondary"
+        className="mt-2"
+        disabled={!currentInstructorId || !replacementInstructorId}
+        onClick={() => {
+          if (
+            onReplace(session.id, currentInstructorId, replacementInstructorId)
+          ) {
+            setCurrentInstructorId("");
+            setReplacementInstructorId("");
+          }
+        }}
+      >
+        Save replacement
+      </Button>
+      {currentInstructorId && eligibleInstructors.length === 0 && (
+        <p className="mt-2 text-sm text-white/85">
+          No other help instructor is available for this session.
+        </p>
+      )}
+    </details>
+  );
+}
+
+function PublishedAuditHistory({
+  audits,
+}: {
+  audits: TimetableDocument["audits"];
+}) {
+  const publishedAudits = [...audits]
+    .filter(
+      (audit) =>
+        audit.action === "published" || audit.action === "instructor_replaced",
+    )
+    .reverse();
+
+  return (
+    <section className="mt-5 rounded-2xl border border-leaf-200 bg-leaf-50 p-5">
+      <div>
+        <h3 className="font-semibold">Published change history</h3>
+        <p className="mt-1 text-sm text-ink-600">
+          Publication and instructor changes are always audited.
+        </p>
+      </div>
+      <ol className="mt-4 space-y-3">
+        {publishedAudits.map((audit) => (
+          <li
+            key={audit.id}
+            className="rounded-xl border border-leaf-200 bg-white px-4 py-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong className="text-sm">
+                {audit.action === "published"
+                  ? "Timetable published"
+                  : "Instructor changed"}
+              </strong>
+              <time className="text-sm text-ink-600" dateTime={audit.timestamp}>
+                {new Date(audit.timestamp).toLocaleString("en-ZA", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </time>
+            </div>
+            <p className="mt-1 text-sm text-ink-800">{audit.summary}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

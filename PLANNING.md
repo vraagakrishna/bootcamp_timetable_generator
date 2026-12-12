@@ -289,7 +289,7 @@ Help-specific fields:
 
 Because there is no login, `who` cannot be authenticated. The app may ask for a local display name, but it must label this as an informational audit name rather than verified identity.
 
-When tracking is off, do not retain historical before/after records. Immutable published revision behavior needs a product decision: recommended behavior is to retain only the current published snapshot and no user-facing change log when tracking is off.
+When tracking is off, do not retain historical before/after records before publication. Once a timetable is published, every subsequent change must create an immutable revision and audit event regardless of this setting. The setting controls draft and generated history only.
 
 When tracking is on, all change-history records for a timetable are embedded in that timetable's JSON document and therefore travel with its download/upload file.
 
@@ -494,6 +494,8 @@ For accurate budget-shortfall messages, calculate a relaxed minimum-cost estimat
 
 Any change to generation-relevant inputs invalidates the current generated/approved result and returns the plan to draft. Published revisions are not silently mutated.
 
+Publishing immediately downloads the timetable JSON as evidence of the published state. It also locks the budget, Group Plans, and Holiday Flags and removes the Clear Timetable, Save Draft, and Generate Timetable actions. Collapse/Expand and download actions remain available.
+
 ### 10.2 Regeneration
 
 Regeneration creates a new immutable revision. The UI compares total cost and warnings with the prior revision. Old revisions may be retained according to the change-tracking setting and storage policy.
@@ -509,6 +511,12 @@ A published teaching session may receive a replacement instructor only if the re
 The replacement's rate snapshot recalculates the session and monthly total. If the new total exceeds budget, the system must treat that as a hard rule and block or require a defined exception; the README currently does not define an override, so the first version should block it.
 
 The original part owner remains unchanged for all other sessions.
+
+A published Help Session may also replace one assigned help instructor at a time. The replacement must have the help role, must have started, must be available, and must not be assigned elsewhere on that date or already assigned to the same Help Session. The remaining help instructors are unchanged.
+
+A substitution may be recorded for a past or future published session. Each substitution creates a new current revision and an audit event, even when Track timetable changes is off, while preserving the previously published revision. It never changes instructor master data.
+
+The published timetable UI must show its publication and substitution audit events in a clearly labelled change-history panel, including the timestamp and concise change summary.
 
 ### 10.4 Master-data changes after publication
 

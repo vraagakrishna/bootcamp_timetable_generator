@@ -207,7 +207,13 @@ export interface TimetableRevision {
 export interface TimetableAuditEntry {
   id: string;
   timestamp: string;
-  action: "created" | "saved" | "generated" | "generation_failed";
+  action:
+    | "created"
+    | "saved"
+    | "generated"
+    | "generation_failed"
+    | "published"
+    | "instructor_replaced";
   summary: string;
 }
 
