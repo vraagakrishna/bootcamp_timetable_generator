@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CalendarCheck,
@@ -140,6 +140,15 @@ export function PlanningPage({
   const hasUnsavedPlanningChanges = dirty || inlineSubTopicDraftIds.size > 0;
   useUnsavedChanges(hasUnsavedPlanningChanges, setUnsavedChanges);
 
+  useEffect(() => {
+    if (timetable.status !== "generated" && timetable.status !== "published") {
+      return;
+    }
+    setCollapsedGroupPlanIds(
+      new Set(timetable.groupPlans.map((plan) => plan.id)),
+    );
+  }, [timetable.status, timetable.storageKey]);
+
   const analysis = useMemo(
     () => analyseTimetable(timetable, data),
     [timetable, data],
@@ -229,7 +238,11 @@ export function PlanningPage({
       data.settings.trackTimetableChanges,
     );
     setTimetable(saved);
-    if (!success) {
+    if (success) {
+      setCollapsedGroupPlanIds(
+        new Set(saved.groupPlans.map((plan) => plan.id)),
+      );
+    } else {
       const invalidPlanIds = new Set(
         saved.diagnostics
           .map((item) => item.groupPlanId)
@@ -1998,11 +2011,17 @@ function GeneratedResult({
   ) => boolean;
 }) {
   const [instructorSummariesCollapsed, setInstructorSummariesCollapsed] =
-    useState(false);
-  const [groupSummariesCollapsed, setGroupSummariesCollapsed] = useState(false);
+    useState(true);
+  const [groupSummariesCollapsed, setGroupSummariesCollapsed] = useState(true);
   const [instructorSummaryExpansionKey, setInstructorSummaryExpansionKey] =
     useState(0);
   const [groupSummaryExpansionKey, setGroupSummaryExpansionKey] = useState(0);
+  useEffect(() => {
+    setInstructorSummariesCollapsed(true);
+    setGroupSummariesCollapsed(true);
+    setInstructorSummaryExpansionKey((current) => current + 1);
+    setGroupSummaryExpansionKey((current) => current + 1);
+  }, [timetable.status]);
   const sessionsByDate = new Map<string, typeof revision.sessions>();
   revision.sessions.forEach((session) => {
     sessionsByDate.set(session.date, [
@@ -2614,7 +2633,7 @@ function InstructorTimetableSummary({
   weeks: PlanningWeek[];
   showPayAmounts: boolean;
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const sessionWeeks = sessionsByPlanningWeek(sessions, weeks);
   const totalSessionCount = teachingSessionCount + helpSessionCount;
   const totalEarningsCents = teachingEarningsCents + helpEarningsCents;
@@ -2746,7 +2765,7 @@ function GroupTimetableSummary({
   sessions: TimetableSession[];
   weeks: PlanningWeek[];
 }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const sessionWeeks = sessionsByPlanningWeek(sessions, weeks);
   const teachingSessionCount = sessions.filter(
     (session) => session.type === "teaching",

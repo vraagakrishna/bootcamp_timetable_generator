@@ -540,6 +540,8 @@ Use a guided sequence with persistent status:
 7. Review diagnostics, cost, and workload.
 8. Approve and publish.
 
+After successful generation, collapse every Group Plan by default so its summary remains visible without pushing the generated result further down the page.
+
 Users may move backward, but the application must clearly invalidate dependent steps when an earlier choice changes.
 
 While allocating lesson parts, every Sub Topic selector must provide an inline **Add Sub Topic** action for its selected Main Topic. The new name is required and must be unique across all Sub Topics using the same normalized comparison as the Topics master page. A successful addition writes the Sub Topic to `master_data`, immediately selects it in that lesson part, and marks the timetable draft as changed. An unfinished inline addition participates in the page's unsaved-change protection.
@@ -561,6 +563,7 @@ Colors alone are insufficient. Every session card in the main, instructor, and g
 - Place group timetable summaries directly below the instructor timetable summaries in the generated result.
 - Divide both instructor and group timetable summaries into the same numbered weekly blocks used by the main timetable.
 - Provide a Collapse/Expand control on every instructor and Group summary in addition to each section's Collapse All/Expand All control.
+- Start both summary sections collapsed after generation or publication. Expand All reveals every summary card while leaving each individual card collapsed; Collapse All hides the section again. This lets users scan all names and open only the instructor or Group they need.
 - Sort groups by start month and then group number.
 - Show each group's teaching and help session counts and its chronological session list.
 - Teaching entries show the topic, subtopic, and instructor. Help entries show the assigned help instructors.
