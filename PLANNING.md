@@ -64,7 +64,6 @@ Support the latest two stable versions of Chrome, Edge, Firefox, and Safari. The
 - Calendar, cost, workload, warning, and change-history views.
 - Data persistence in the current browser profile.
 - Separate valid-JSON download/upload for master data and each planning period's timetable.
-- On-demand valid-JSON export of one instructor's sessions across all saved planning periods.
 - GitHub Actions validation and deployment to GitHub Pages.
 
 ### 4.2 Out of scope for the first version
@@ -119,8 +118,6 @@ Do not persist one root application document. Store data as separate valid-JSON 
 Each timetable document contains the planning-period identity, monthly plan inputs, flag resolutions, generated revisions/sessions, warnings, status, cost summaries, and every audit entry belonging to that timetable. Audit records must never be stored only in a separate global key.
 
 A normalized structure keyed by ID is preferred inside `master_data`. Timetables hold referenced master-data IDs plus deliberate snapshots where historical accuracy requires them.
-
-An instructor timetable export is a derived report rather than another persisted document. It is assembled on demand by reading `master_data` and every `timetable_` key and must not create an additional local-storage key.
 
 ### 6.2 Main topic
 
@@ -339,16 +336,6 @@ Download is required because clearing site data, using another browser, or chang
 - A timetable download action must show a reminder that the timetable depends on master data and that the user should also download `master_data.json` to restore or use it elsewhere.
 - Clearly label `master_data.json` as confidential because it contains instructor information and rates.
 
-#### Instructor timetable download
-
-- Let the user select one instructor and create a valid JSON report on demand from all saved `timetable_` documents.
-- Include document type, schema/application version, export timestamp, instructor ID and name, and the matching sessions grouped by planning period in chronological order.
-- Include teaching sessions, help sessions, and one-session replacements where the selected instructor is the person actually assigned. Each entry should include period status, date, time, session type, groups where applicable, topic/subtopic where applicable, and source timetable key.
-- Use the current saved revision/state for each planning period and retain enough status information to distinguish published sessions from draft or generated data. Do not present unresolved flags as confirmed instructor sessions; include related warnings separately where they affect the instructor.
-- Build the file name by trimming the instructor name, replacing each run of whitespace with `_`, replacing file-system-unsafe characters with `_`, and appending `_timetable.json`. For example, `Jane Doe` becomes `Jane_Doe_timetable.json`.
-- The export covers all saved months, including member months represented by grouped planning periods. It is read-only and is not accepted by the master-data or timetable upload flows.
-- Do not store the generated report in local storage after download.
-
 ### 7.4 JSON upload
 
 - Provide separate upload actions for `master_data.json` and timetable JSON files.
@@ -528,7 +515,7 @@ Published revisions display snapshotted names, rates, topics, settings, and time
 
 - Dashboard / Planning periods.
 - Master data: topics, instructors, groups, holidays, month groupings, settings.
-- Reports / published timetables, including the all-month instructor timetable download.
+- Timetable review / published timetables.
 - Master-data and timetable JSON download/upload.
 
 ### 11.2 Dashboard
@@ -568,15 +555,7 @@ Show whole-period, per-group, and per-instructor views. For grouped periods, ren
 
 Colors alone are insufficient. Every session card in the main, instructor, and group timetables must use the same Teaching Session or Help Session chip. The teaching/help legend must be accessible; do not add a generic Holiday key because every holiday date already displays its specific category. A day can contain both teaching and shared help sessions.
 
-### 11.5 Instructor timetable report
-
-- Provide an instructor selector in Reports and a Download JSON action.
-- Show a preview/count of the saved periods and sessions that will be included.
-- Generate the report only when requested; do not cache it as application data.
-- If the instructor has no assigned sessions, allow a valid export with an empty session list and clearly say that no sessions were found.
-- Clearly distinguish confirmed published sessions from non-published saved sessions and warnings.
-
-### 11.6 Group timetable summary
+### 11.5 Group timetable summary
 
 - Place group timetable summaries directly below the instructor timetable summaries in the generated result.
 - Divide both instructor and group timetable summaries into the same numbered weekly blocks used by the main timetable.
@@ -587,7 +566,7 @@ Colors alone are insufficient. Every session card in the main, instructor, and g
 - Include only sessions whose stored group IDs contain that group, providing a student-facing view without creating duplicate session or cost records.
 - Provide one Collapse All / Expand All control for the group summaries.
 
-### 11.7 Validation and feedback
+### 11.6 Validation and feedback
 
 - Validate close to the field and summarize blockers at the step/page level.
 - Distinguish hard-rule errors, unresolved flags, and informational warnings.
@@ -691,9 +670,6 @@ For every generated timetable, manually check the invariants that no session is 
 - Download `master_data.json`, inspect its contents, replace local data by uploading it, and confirm equivalence.
 - Download valid, invalid, and unresolved/flagged timetable files and confirm their complete state and audits are preserved.
 - Confirm timetable download and upload both show the `master_data.json` reminder.
-- Download one instructor's timetable and confirm it is valid JSON, includes that instructor's actual teaching/help/replacement sessions across all saved periods in chronological order, and does not include another instructor's sessions.
-- Confirm whitespace in the instructor name becomes underscores in `<instructor_name>_timetable.json`, unsafe filename characters are normalized, and no new local-storage key is created.
-- Confirm an instructor with no sessions receives a valid file with an empty session list.
 - Upload a timetable without matching master data and confirm it is preserved but clearly blocked with missing dependencies.
 - Confirm an uploaded file's internal period determines its local-storage key.
 - Reject a malformed or wrong-document-type upload without altering existing data.
@@ -711,8 +687,7 @@ At minimum:
 5. Generate an impossible plan, receive an actionable explanation, and download the invalid timetable JSON.
 6. Download `master_data.json` and timetable JSON separately, clear site data, upload both, and recover the same result and audits.
 7. Record a valid one-session replacement and verify cost and audit behavior in the downloaded timetable.
-8. Download one instructor's all-month timetable and verify teaching, help, and replacement assignments against the source monthly timetables.
-9. Load the deployed application under the repository subpath and manually verify navigation and reload behavior.
+8. Load the deployed application under the repository subpath and manually verify navigation and reload behavior.
 
 ### 15.5 Reference acceptance dataset
 
@@ -814,7 +789,7 @@ Exit criterion: the reference cases produce valid, deterministic, fairly distrib
 
 ### Phase 6: review, publish, reports, and changes
 
-- Add generated revision review, approval, publication, calendars, cost/workload reports, on-demand all-month instructor JSON exports, substitutions, and tracking behavior.
+- Add generated revision review, approval, publication, calendars, cost/workload reports, substitutions, and tracking behavior.
 - Snapshot historical display and rate data.
 
 Exit criterion: a published plan stays historically stable and valid changes recalculate cost correctly.
@@ -836,7 +811,6 @@ The release is complete when:
 - Master and monthly data survive reload under the required separate local-storage keys.
 - `master_data.json` and each timetable JSON can be downloaded, validated, and uploaded independently.
 - Invalid or unresolved/flagged timetables can be downloaded without losing their status, diagnostics, or audits.
-- One instructor's sessions across all saved periods can be generated on demand as `<instructor_name_with_underscores>_timetable.json` without creating another local-storage record.
 - All README hard rules are enforced or a documented product decision explicitly revises them.
 - A valid timetable is deterministic, within budget, and balances eligible instructors' workload and total pay as closely as practical.
 - An invalid timetable is not published and has useful diagnostics.

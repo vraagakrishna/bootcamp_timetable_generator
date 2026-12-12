@@ -290,7 +290,6 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A calendar per group and per instructor (see section 8). Help sessions carry group IDs so all views can filter sessions accurately.
 - Total cost for the month against budget.
 - The number of sessions per instructor for the month.
-- An on-demand JSON timetable for one instructor containing that instructor's sessions across all saved planning periods.
 - A list of flagged days, warnings and rule violations.
 - The change history while tracking is on, plus every change made after publication regardless of that setting.
 
@@ -304,9 +303,7 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A timetable can be downloaded at any stage, including when it is still invalid or has unresolved flags. Its status and validation issues remain in the JSON.
 - A downloaded master-data or timetable JSON file can be uploaded to populate its corresponding browser data. Every uploaded file is validated before it replaces the matching local data.
 - A timetable depends on the referenced master data. Whenever a timetable is downloaded or uploaded, the application reminds the user to also download or upload **`master_data.json`** so the timetable can be restored and used correctly.
-- The user can select one instructor and download that instructor's timetable across **all saved months** as a valid JSON file. It is created on demand from the saved timetable data and is not stored under another local storage key.
-- The instructor file name uses the instructor's name with spaces replaced by underscores, followed by **`_timetable.json`**. For example, Jane Doe downloads as **`Jane_Doe_timetable.json`**.
-- The instructor timetable is a derived, read-only export for sharing or reference. It is not uploaded to restore master data or monthly timetable data.
+- Timetables are downloaded and reviewed only as complete planning-period documents. There is no separate instructor JSON download.
 
 ---
 
