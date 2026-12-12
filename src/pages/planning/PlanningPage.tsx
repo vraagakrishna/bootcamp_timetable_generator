@@ -828,22 +828,6 @@ function GroupPlanEditor({
       );
       return;
     }
-    if (
-      data.mainTopics.some((mainTopic) =>
-        mainTopic.subTopics.some(
-          (subTopic) => normalizeName(subTopic.name) === normalizedName,
-        ),
-      )
-    ) {
-      setSubTopicDraft({
-        ...subTopicDraft,
-        error: "A sub topic with this name already exists.",
-      });
-      window.requestAnimationFrame(() =>
-        subTopicEditorRef.current?.querySelector("input")?.focus(),
-      );
-      return;
-    }
     const topic = data.mainTopics.find(
       (mainTopic) => mainTopic.id === part.mainTopicId,
     );
@@ -852,6 +836,20 @@ function GroupPlanEditor({
         ...subTopicDraft,
         error: "Choose a main topic first.",
       });
+      return;
+    }
+    if (
+      topic.subTopics.some(
+        (subTopic) => normalizeName(subTopic.name) === normalizedName,
+      )
+    ) {
+      setSubTopicDraft({
+        ...subTopicDraft,
+        error: "This main topic already has a sub topic with this name.",
+      });
+      window.requestAnimationFrame(() =>
+        subTopicEditorRef.current?.querySelector("input")?.focus(),
+      );
       return;
     }
 

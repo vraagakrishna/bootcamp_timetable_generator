@@ -43,7 +43,7 @@ Master data is captured once and changed only when something changes.
 
 - Each sub topic belongs to exactly one main topic (for example Python, Java and SQL under Development).
 - A main topic can be split into **any number** of sub topics.
-- A sub topic name must be unique across the full sub topic list. Before insertion, the system trims the name, compares it without regard to letter case and checks that no sub topic with the same name already exists.
+- A sub topic name must be unique within its Main Topic. Before insertion, the system trims the name, compares it without regard to letter case and checks that the same Main Topic does not already contain that name. Different Main Topics may use the same Sub Topic name because all cross-topic displays include `Main Topic: Sub Topic`.
 - The user can add a new sub topic in the master list, **or while building a month's lesson plan** (see 4.2). A sub topic added in a lesson plan is **also added to the master list** under its main topic.
 - Sub topics are shown as **"Main Topic: Sub Topic"** everywhere they appear outside the master list (instructors, lesson plans, timetable, calendars).
 
@@ -360,7 +360,7 @@ Pay rates and instructor details are confidential. During early development, use
 
 The application is implemented as a static React, TypeScript, Vite and Tailwind CSS website. It currently includes:
 
-- main topics and globally unique sub topics;
+- main topics and sub topics that are unique within each main topic;
 - instructors, start months, roles, rates, teaching capabilities and availability;
 - groups and preferred teaching days;
 - categorized holidays, pre-filled with the official 2026 South African public holidays;

@@ -136,7 +136,7 @@ Validation: a topic cannot be created without at least one subtopic, and names m
 
 The presentation label is derived as `Main Topic: Sub Topic`; it is not independently stored.
 
-Before insertion, trim and compare the proposed name case-insensitively against all existing subtopics and reject duplicates. Subtopic names are globally unique, not merely unique inside one main topic.
+Before insertion, trim and compare the proposed name case-insensitively against the other Sub Topics under the same Main Topic and reject duplicates there. Different Main Topics may contain the same Sub Topic name because selections and timetable displays use `Main Topic: Sub Topic`.
 
 ### 6.4 Instructor
 
@@ -543,7 +543,7 @@ After successful generation, collapse every Group Plan by default so its summary
 
 Users may move backward, but the application must clearly invalidate dependent steps when an earlier choice changes.
 
-While allocating lesson parts, every Sub Topic selector must provide an inline **Add Sub Topic** action for its selected Main Topic. The new name is required and must be unique across all Sub Topics using the same normalized comparison as the Topics master page. A successful addition writes the Sub Topic to `master_data`, immediately selects it in that lesson part, and marks the timetable draft as changed. An unfinished inline addition participates in the page's unsaved-change protection.
+While allocating lesson parts, every Sub Topic selector must provide an inline **Add Sub Topic** action for its selected Main Topic. The new name is required and must be unique among the Sub Topics of that selected Main Topic using the same normalized comparison as the Topics master page. A successful addition writes the Sub Topic to `master_data`, immediately selects it in that lesson part, and marks the timetable draft as changed. An unfinished inline addition participates in the page's unsaved-change protection.
 
 Do not repeat a Main Topic selector inside each ordered lesson part. Populate one Sub Topic selector from all Main Topics selected for the Group Plan, label every option as `Main Topic: Sub Topic`, and derive both stored IDs from the selected Sub Topic.
 
@@ -653,7 +653,7 @@ For every generated timetable, manually check the invariants that no session is 
 ### 15.2 Master-data validation checks
 
 - Reject a duplicate main-topic name after trimming and case-insensitive comparison.
-- Reject a duplicate subtopic name globally after trimming and case-insensitive comparison.
+- Reject a duplicate Sub Topic name within the same Main Topic after trimming and case-insensitive comparison, and accept that name under a different Main Topic.
 - Reject a duplicate instructor name after trimming and case-insensitive comparison.
 - Reject a duplicate holiday name after trimming and case-insensitive comparison.
 - Reject a holiday without a category.

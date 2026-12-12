@@ -150,10 +150,12 @@ export const masterDataSchema = z
     };
 
     checkUnique(data.mainTopics, ["mainTopics"], "Main topic");
-    checkUnique(
-      data.mainTopics.flatMap((topic) => topic.subTopics),
-      ["mainTopics"],
-      "Sub topic",
+    data.mainTopics.forEach((topic, topicIndex) =>
+      checkUnique(
+        topic.subTopics,
+        ["mainTopics", topicIndex, "subTopics"],
+        "Sub topic",
+      ),
     );
     checkUnique(data.instructors, ["instructors"], "Instructor");
     checkUnique(data.holidays, ["holidays"], "Holiday");

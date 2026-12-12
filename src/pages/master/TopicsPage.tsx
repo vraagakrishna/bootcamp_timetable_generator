@@ -109,20 +109,6 @@ export function TopicsPage({
         .find((topic) => topic.id === topicId)
         ?.subTopics.map((subTopic) => subTopic.id) ?? [],
     );
-    const existingSubTopicsOutsideForm = data.mainTopics
-      .flatMap((topic) => topic.subTopics)
-      .filter((subTopic) => !currentTopicSubTopicIds.has(subTopic.id));
-
-    if (
-      normalizedSubTopicNames.some((name) =>
-        existingSubTopicsOutsideForm.some(
-          (subTopic) => normalizeName(subTopic.name) === name,
-        ),
-      )
-    ) {
-      subTopicErrors.push("A sub topic with this name already exists.");
-    }
-
     const removedSubTopicIds = [...currentTopicSubTopicIds].filter(
       (id) => !subTopics.some((subTopic) => subTopic.id === id),
     );
@@ -258,7 +244,7 @@ export function TopicsPage({
     <>
       <PageHeader
         title="Topics"
-        description="Add one main topic and all of its sub topics together. Sub topic names must be unique across the complete master list."
+        description="Add one main topic and all of its sub topics together. Sub topic names must be unique within their main topic."
       />
 
       <div className="grid gap-6 xl:grid-cols-[430px_1fr]">
