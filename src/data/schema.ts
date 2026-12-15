@@ -84,6 +84,8 @@ const holidaySchema = z
     category: z.enum(HOLIDAY_CATEGORIES),
     startDate: dateSchema,
     endDate: dateSchema,
+    repeatsAnnually: z.boolean().optional().default(false),
+    annualEasterOffsetDays: z.number().int().min(-30).max(30).optional(),
   })
   .refine((value) => value.startDate <= value.endDate, {
     message: "Holiday end date must be on or after its start date.",

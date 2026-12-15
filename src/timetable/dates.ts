@@ -44,9 +44,41 @@ export function holidayOnDate(
   date: string,
   holidays: Holiday[],
 ): Holiday | undefined {
-  return holidays.find(
-    (holiday) => holiday.startDate <= date && holiday.endDate >= date,
-  );
+  return holidays.find((holiday) => {
+    if (!holiday.repeatsAnnually) {
+      return holiday.startDate <= date && holiday.endDate >= date;
+    }
+
+    const year = Number(date.slice(0, 4));
+    if (holiday.annualEasterOffsetDays !== undefined) {
+      const easter = easterSunday(year);
+      easter.setDate(easter.getDate() + holiday.annualEasterOffsetDays);
+      return formatDateOnly(easter) === date;
+    }
+
+    const yearText = String(year);
+    const start = `${yearText}-${holiday.startDate.slice(5)}`;
+    const end = `${yearText}-${holiday.endDate.slice(5)}`;
+    return start <= date && end >= date;
+  });
+}
+
+function easterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31);
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day, 12);
 }
 
 function monthValue(year: number, month: number): string {

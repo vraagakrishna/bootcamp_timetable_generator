@@ -65,6 +65,10 @@ export interface Holiday {
   category: HolidayCategory;
   startDate: string;
   endDate: string;
+  /** When true, the month/day range is applied in every calendar year. */
+  repeatsAnnually?: boolean;
+  /** Optional offset from Easter Sunday for movable annual public holidays. */
+  annualEasterOffsetDays?: number;
 }
 
 export interface MonthGrouping {

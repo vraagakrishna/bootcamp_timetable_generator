@@ -77,7 +77,8 @@ Groups are **never removed automatically**, and no maximum programme month is en
 
 - A master table of holidays. Each entry has a **unique name**, a required **category**, a **start date** and an **end date**. A single-day holiday has the same start and end date, and a range covers several days.
 - Before insertion, the system trims the holiday name, compares it without regard to letter case and checks that no holiday with the same name already exists. Every holiday must have a category; it cannot be left empty.
-- The table is **pre-filled** with the South African public holidays. The user can **add, edit or remove** entries, for example when a new or one-off holiday is declared.
+- The table is **pre-filled** with the common South African public holidays as recurring annual entries. The user can **add, edit or remove** entries, for example when a new or one-off holiday is declared. Recurring entries use the same month/day every year and do not need to be added again.
+- Each holiday shows whether it repeats every year. Movable public holidays such as Good Friday and Family Day use their annual calendar rule; observed days, election days and festive-break ranges remain ordinary dated entries and can be maintained separately for the relevant year.
 - **Festive Holidays** is one of the entries. **The user chooses its date range** each year.
 - If a holiday falls on a Sunday and the following Monday is also declared a holiday, that Monday is added as its own entry.
 - **No sessions happen on a holiday.** All holidays, including the festive break, are handled by the same flagging logic (see section 7). There is no separate flow for December and January.
@@ -318,21 +319,25 @@ If an instructor in charge of a sub topic part is not available on a session day
 
 ---
 
-## 12. Open Questions (to confirm with the team)
+## 12. Confirmed Implementation Decisions
 
-- For a grouped month such as December and January, is the budget one amount for the whole period? (Assumed yes.)
-- Can the programme month shown for a group be overridden manually if it is wrong?
-- When a month has two main topics, do they share the month's lessons (as sub topics in one teaching order)? (Assumed yes.)
+- A grouped planning period, such as December and January, has one budget for the complete period.
+- Programme months are calculated from the group's Start Month and configured month groupings. They cannot be overridden manually.
+- When a month has two Main Topics, their Sub Topics share one ordered lesson sequence.
+- Month-grouping rules recur every year. A December/January grouping automatically crosses into the following year.
+- The application starts with the 2026 South African public holidays. Users add or edit holidays for other years as master data.
+- Printable/PDF timetable output is not included. Timetables are viewed in the website and cannot be downloaded or uploaded as JSON.
 
 ---
 
 ## 13. Out of Scope for Now
 
-- Choice of programming language, framework and database.
-- User interface and visual design.
 - User accounts, login and permissions.
+- A server, shared database, or synchronization between devices.
 - Workload limits for instructors.
 - Meeting links for sessions. These will be added separately.
+- Printable/PDF timetable output.
+- Timetable JSON download or upload.
 
 ---
 
@@ -342,13 +347,13 @@ Pay rates and instructor details are confidential. During early development, use
 
 ---
 
-## 15. Next Steps
+## 15. Operational Notes
 
-1. Agree the rules in section 6 and answer the open questions in section 12 with the team.
-2. Design the data model (main topics, sub topics, instructors, groups, monthly details, lesson plans, sessions, holidays, month groupings, settings).
-3. Build a small working version with sample data (about 10 instructors, 3 groups, 1 month).
-4. Compare the generated timetable with a month the team has already built by hand.
-5. Plan how it should be presented to users.
+- Review master data before generating each planning period.
+- Review the generated timetable before publishing it; there is no separate approval step.
+- Download `master_data.json` regularly. It does not contain browser-local timetables.
+- Clearing browser data removes saved timetables. Recreate their monthly planning inputs and generate them again when needed.
+- Renaming a group is allowed. Existing timetable views resolve the group ID against current master data, so they display the new group name.
 
 ---
 

@@ -33,6 +33,8 @@ const emptyForm = () => ({
   category: "" as HolidayCategory | "",
   startDate: "",
   endDate: "",
+  repeatsAnnually: false,
+  annualEasterOffsetDays: undefined as number | undefined,
 });
 
 type HolidayErrors = Partial<
@@ -94,6 +96,10 @@ export function HolidaysPage({
       category: form.category as HolidayCategory,
       startDate: form.startDate,
       endDate: form.endDate,
+      repeatsAnnually: form.repeatsAnnually,
+      ...(form.annualEasterOffsetDays === undefined
+        ? {}
+        : { annualEasterOffsetDays: form.annualEasterOffsetDays }),
     };
     updateData((draft) => {
       const index = draft.holidays.findIndex((item) => item.id === holiday.id);
@@ -113,6 +119,8 @@ export function HolidaysPage({
       category: holiday.category,
       startDate: holiday.startDate,
       endDate: holiday.endDate,
+      repeatsAnnually: holiday.repeatsAnnually ?? false,
+      annualEasterOffsetDays: holiday.annualEasterOffsetDays,
     };
     setForm(editable);
     setBaseline(editable);
@@ -151,7 +159,8 @@ export function HolidaysPage({
               {form.id ? "Edit holiday" : "Add holiday"}
             </h2>
             <p className="text-sm text-ink-600">
-              Public holidays are pre-filled for 2026 and remain editable.
+              Common public holidays repeat annually; one-off holidays remain
+              editable.
             </p>
           </div>
         </div>
@@ -212,6 +221,17 @@ export function HolidaysPage({
               }
             />
           </Field>
+          <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-700">
+            <input
+              type="checkbox"
+              checked={form.repeatsAnnually}
+              onChange={(event) =>
+                setForm({ ...form, repeatsAnnually: event.target.checked })
+              }
+              className="h-4 w-4 accent-leaf-700"
+            />
+            Repeat this holiday every year
+          </label>
           <div className="flex justify-end gap-2 md:col-span-2 2xl:col-span-1 2xl:justify-start">
             <Button type="submit">{form.id ? "Save" : "Add holiday"}</Button>
             {form.id && (
@@ -248,6 +268,11 @@ export function HolidaysPage({
                     {holiday.endDate !== holiday.startDate
                       ? ` – ${formatDate(holiday.endDate)}`
                       : ""}
+                    {holiday.repeatsAnnually && (
+                      <span className="ml-2 rounded-full bg-leaf-100 px-2 py-1 text-xs font-medium text-leaf-700">
+                        Every year
+                      </span>
+                    )}
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex justify-end gap-1">

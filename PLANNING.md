@@ -15,7 +15,7 @@ The user will explicitly select a planning month from a month picker. The picker
 - plan future timetables in advance;
 - recreate and test previous months;
 - compare a generated historical timetable with one that was prepared manually; and
-- reopen, copy, amend, regenerate, or view an existing plan.
+- reopen, amend, regenerate, or view an existing plan.
 
 If the selected month belongs to a configured grouped period, such as December 2026 and January 2027, the application will resolve it to the single grouped planning period and clearly display the complete date range. Only one plan, lesson allocation, and budget will exist for that grouped period.
 
@@ -165,9 +165,10 @@ There is no archiving feature. Deletion is permanent and must be blocked while a
 - ID and unique name.
 - Inclusive start and end dates.
 - Required category such as public holiday, festive break, or custom; all categories use identical scheduling behavior.
+- Optional annual recurrence. A fixed recurring holiday stores its month/day range once and applies it to every calendar year. Movable recurring holidays may instead store an offset from Easter Sunday; ordinary holidays remain limited to their stored dates.
 - Optional year/source metadata to make annual maintenance easier.
 
-South African holidays will be supplied as explicit seed data for a documented range of years. They remain editable. The seed process must not overwrite user edits during upgrades.
+Common fixed-date South African public holidays are supplied as editable recurring seed data. Variable-date and one-off holidays are supplied as dated entries for 2026. Users maintain variable-date, observed, election and festive-break entries for other years; loading a newer application version must not overwrite user edits.
 
 Before insertion, trim and compare the proposed holiday name case-insensitively and reject it if a holiday with that name already exists. Reject any holiday without a category.
 
@@ -175,11 +176,11 @@ Before insertion, trim and compare the proposed holiday name case-insensitively 
 
 - ID and display name.
 - Ordered month definitions that form one programme/planning period.
-- Effective range or year-specific occurrences where the grouping crosses a year boundary.
+- Recurring month sequence; a grouping applies every year.
 
 The default December/January rule must resolve December of one year and January of the next year into one stable planning-period key. Overlapping rules are invalid.
 
-The implementation must define whether groupings are recurring every year or configured as dated occurrences. Recommended first-version interpretation: rules describe recurring month sequences, with December/January crossing the year boundary automatically. This is easier to administer and matches the default requirement.
+Grouping rules recur every year. December/January crosses the year boundary automatically.
 
 ### 6.8 System settings
 
@@ -214,7 +215,7 @@ Every query and generation operation receives this value explicitly. No domain f
 - Current generated revision ID.
 - Created and updated timestamps.
 
-Only one primary plan should exist for a planning-period key in the first version. A user may copy it to another period, while generation revisions provide iteration history within the same plan.
+Only one primary plan exists for a planning-period key. Generation revisions provide iteration history within that plan; plans are not copied between periods.
 
 ### 6.11 Group-plan record
 
@@ -244,20 +245,17 @@ The total lessons across parts must equal the number of resolved teaching dates.
 - Cause, such as holiday or derived help session on a holiday.
 - Decision: unresolved, moved, or skipped.
 - Replacement date when moved.
-- Actor label and timestamp when tracking is enabled.
 
 Replacement dates must be inside the selected planning period and must be validated again for holidays, duplicate sessions, Friday teaching restrictions, and derived help-session effects.
 
 ### 6.14 Generated timetable revision
 
-- ID, plan ID, revision number, generation timestamp, and solver version.
-- Snapshot/hash of all inputs relevant to generation.
+- ID, revision number, generation timestamp, and solver version.
 - Generated teaching and help sessions.
-- Total cost and per-instructor summary.
-- Warnings and diagnostics.
-- Publication status and timestamps.
+- Total cost and per-instructor session counts.
+- Fairness-eligible instructor IDs.
 
-Keeping immutable generated revisions makes regeneration auditable and prevents a change in master data from silently rewriting a published historical timetable.
+Keeping generated revisions makes regeneration auditable and preserves their stored session details. Group names remain live master-data labels and therefore reflect deliberate group renames.
 
 The Planning page must also provide a confirmed **Clear Timetable** action for the active planning period. Clearing removes that period's complete stored timetable—including its budget, Group Plans, Holiday Flags, diagnostics, generated sessions, audits, and revision history—and replaces it with a new empty draft without affecting master data or any other planning period.
 
@@ -265,7 +263,7 @@ The Planning page must also provide a confirmed **Clear Timetable** action for t
 
 Common fields:
 
-- ID, date, start/end time, type, status, and revision ID.
+- ID, date, start/end time, timezone, and type.
 - Original occurrence/reference IDs for traceability.
 
 Teaching-specific fields:
@@ -316,13 +314,11 @@ schema v1 document, existing instructors receive `2000-01` so migration does
 not unexpectedly remove them from historical timetables; the user can then
 replace that compatibility value with each instructor’s actual start month.
 
-Writes should serialize a complete validated snapshot of only the affected document. Use a temporary/previous snapshot key during writes so an interrupted or corrupt write can be recovered, then remove temporary recovery data after a confirmed successful write.
+Writes serialize the complete affected document directly to its local-storage key. A failed write must be reported to the user and must not be presented as saved.
 
 ### 7.2 Capacity and performance
 
-The expected structured data is small enough for `localStorage`, but generated revisions and audit events can grow. Track approximate serialized size across `master_data` and all `timetable_` keys, warn before browser limits are approached, and allow old draft revisions to be pruned without deleting the current published plan or its required audits.
-
-If real usage approaches local-storage limits or synchronous writes affect responsiveness, the storage interface can move to IndexedDB without changing domain logic. This is a contingency, not a first-release requirement.
+The expected structured data is small enough for `localStorage`. When change tracking is disabled, regeneration replaces draft/generated revision history, limiting normal growth. Storage-capacity dashboards, manual revision pruning, and IndexedDB migration are not included.
 
 ### 7.3 Master-data JSON download
 
@@ -335,7 +331,6 @@ Timetable documents are browser-local only and have no JSON download action. Use
 - Provide an upload action only for `master_data.json`.
 - Parse uploaded content without executing it, enforce a file-size limit, validate the document type and schema, and show a preview before writing local storage.
 - A master-data upload replaces the complete `master_data` document only after explicit confirmation. It must enforce all required fields and uniqueness rules.
-- Before replacement, retain a recoverable copy of the current master-data document where browser capacity permits.
 - Do not provide timetable JSON upload.
 
 ### 7.5 Cross-tab behavior
@@ -393,7 +388,7 @@ For every group included in a Group Plan, use its master-data preferred teaching
 
 Also create a help requirement one day after each resolved Group Plan teaching date unless the following date is another teaching date for that Group Plan. Add every Friday in the planning period. Collapse all group requirements on the same date into one shared help session. A teaching override for one group must not remove a help session still required by another group. Store the deduplicated group IDs on the shared occurrence and generated session so the same timetable can be filtered into a student-facing timetable for one group. Keep source references for explanation, but schedule and pay for only one help session on that date.
 
-Dates outside the selected period are not accepted. A teaching date at the period end that would imply help outside the period needs a defined policy. Recommended interpretation from the README: the outside-period help occurrence is omitted, because nothing may be scheduled outside the period; this should be confirmed as an open product question.
+Dates outside the selected period are not accepted. When a teaching date at the end of the period would imply a help occurrence outside that period, omit the outside-period occurrence.
 
 ### 9.4 Stage 4: flag and resolve holidays
 
@@ -496,24 +491,20 @@ The published timetable UI must show its publication and substitution audit even
 
 ### 10.4 Master-data changes after publication
 
-Published revisions display snapshotted names, rates, topics, settings, and times relevant to that timetable. Later master-data edits affect future generation, not historical output.
+Generated sessions retain their stored topic, instructor, rate, time, and timezone values. Later master-data edits affect future generation. Group IDs are resolved against current master data for display, so renaming a group intentionally updates its name in existing timetable views without changing its sessions.
 
 ## 11. User experience and navigation
 
 ### 11.1 Primary navigation
 
-- Dashboard / Planning periods.
-- Master data: topics, instructors, groups, holidays, month groupings, settings.
-- Timetable review / published timetables.
-- Master-data JSON download/upload.
+- Overview.
+- Planning.
+- Master Data: Topics, Instructors, Groups, Holidays, Month Groupings, and System Settings.
+- Data Files for `master_data.json` download/upload.
 
 ### 11.2 Dashboard
 
-- Prominent month picker allowing past and future dates.
-- Resolved grouped-period label.
-- Existing-plan status and last updated time.
-- Create, open, copy, or view published actions.
-- Recent periods and master-data download reminder/status.
+The Overview page summarizes the current master-data counts and setup readiness, links to each master-data page, links to Data Files, and provides an Open Planning action. Planning-period selection, status, and timetable review live on the Planning page. There is no recent-period list or copy-plan action.
 
 ### 11.3 Monthly planning workspace
 
@@ -601,10 +592,10 @@ If authenticated, shared, or encrypted storage becomes a requirement, a static l
 
 ## 14. Error handling and recovery
 
-- Provide a top-level error boundary with a recovery route that does not erase data.
-- Treat corrupt storage as a recoverable state: preserve raw data, show the error, and offer export/reset options.
-- Autosave validated draft changes with a visible saved/saving/error state.
-- Do not claim a plan is saved until serialization succeeds.
+- If `master_data` cannot be loaded, show the recovery screen, preserve the raw value for download, and accept a valid replacement `master_data.json`.
+- If a saved timetable cannot be opened, show an error without silently replacing its local-storage value.
+- Master-data forms save valid submitted changes immediately. Timetable planning inputs are persisted by Save Draft, generation, or publication.
+- Report storage failures and do not claim a change is saved until serialization succeeds.
 - Keep solver errors separate from application crashes.
 - Log diagnostic details to the browser console only when they contain no confidential imported content; show user-safe messages in the UI.
 
@@ -643,14 +634,14 @@ Post-deployment verification on GitHub Pages is outside the application implemen
 
 ## 17. Implementation phases
 
-### Phase 0: confirm rules and create decision records
+### Phase 0: establish the confirmed rules
 
-- Resolve the product questions listed in Section 19.
-- Agree the supported seed-holiday year range and maintenance process.
+- Use the confirmed product decisions in Section 19 as the implementation baseline.
+- Use the documented 2026 holiday seed and user-maintained holidays for other years.
 - Confirm grouped-month, skip, and audit semantics.
 - Record architecture and domain decisions briefly so later changes are deliberate.
 
-Exit criterion: no unresolved question changes the core schema or solver interpretation.
+Exit criterion: the core schema and solver interpretation reflect the confirmed product decisions.
 
 ### Phase 1: foundation and persistence
 
@@ -695,9 +686,9 @@ Exit criterion: the reference cases produce valid, deterministic, fairly distrib
 ### Phase 6: review, publish, reports, and changes
 
 - Add generated revision review, publication, calendars, cost/workload reports, substitutions, and tracking behavior.
-- Snapshot historical display and rate data.
+- Store generated session topic, instructor, rate, time, and timezone values. Resolve group names from current master data so renames remain visible.
 
-Exit criterion: a published plan stays historically stable and valid changes recalculate cost correctly.
+Exit criterion: stored generated session details remain stable, group renames remain visible, and valid substitutions recalculate cost correctly.
 
 ### Phase 7: hardening and launch
 
@@ -718,45 +709,36 @@ The release is complete when:
 - A valid timetable is deterministic, within budget, and balances eligible instructors' workload and total pay as closely as practical.
 - An invalid timetable is not published and has useful diagnostics.
 - Calendars, cost, workload, warnings, and optional change history are available.
-- Published history is protected from later master-data changes.
+- Stored generated session details are protected from later master-data changes, while group renames intentionally update existing views.
 - GitHub Actions is configured to build and deploy the static site to GitHub Pages. Pre-deployment code checks and checking the resulting deployment are external manual responsibilities.
 - No real confidential data exists in source control, fixtures, artifacts, or the public site.
 
-## 19. Product decisions required before or during implementation
+## 19. Confirmed product decisions
 
-The README already lists several open questions. The following consolidated decisions affect implementation:
-
-Confirmed decisions:
-
-- Keep the lesson-part instructor as the primary instructor and create unresolved replacement flags for only the individual sessions they cannot cover.
+- Keep the lesson-part instructor as the primary instructor and create unresolved replacement flags only for individual sessions they cannot cover.
 - Default Main Topic limits are a configurable minimum of 1 and maximum of 2.
-
-Decisions still required:
-
-1. Confirm one budget for an entire grouped period.
-2. May programme month be manually overridden, and if so, should the override be stored per group and period with a warning/audit event?
-3. Confirm that two main topics share one ordered sequence of lesson parts.
-4. When a teaching date at the end of the selected period would produce a help date outside the period, confirm that the help occurrence is omitted rather than moved or flagged.
-5. When a holiday occurrence is skipped, confirm that the number of lessons decreases and the lesson plan must be reallocated.
-6. If a one-session replacement pushes a published timetable over budget, confirm that the change is blocked rather than allowing an override.
-7. Define which generated revisions and publication snapshots remain when change tracking is disabled.
-8. Decide whether recurring December/January grouping rules are sufficient or whether groupings must be configured separately for specific years.
-9. Define the initial and ongoing range of prefilled South African public holidays.
-10. Decide whether skipped Friday help sessions must be individually resolved when the Friday is a holiday, even if no group teaching occurrence led to that Friday.
-11. Confirm whether users need printable/PDF output in the first release; the current requirements specify website views but not a file format.
-
-Until answered, the recommendations in this document are the implementation assumptions. Each assumption should be encoded in a short decision record, making it straightforward to revise safely.
+- Use one budget for an entire grouped planning period.
+- Calculate programme months from the Group Start Month and recurring month groupings; do not provide a manual override.
+- When two Main Topics are selected, their Sub Topics share one ordered lesson sequence.
+- Omit a derived help occurrence when its date falls outside the selected planning period.
+- Skipping a holiday teaching occurrence reduces the available lesson count, so the ordered lesson allocation must be adjusted.
+- Block a published-session instructor replacement when it would exceed the budget.
+- When change tracking is disabled, regeneration removes prior draft/generated revisions and audit entries. Publication and every post-publication substitution are always retained and audited.
+- Month-grouping rules recur every year; December/January automatically crosses the year boundary.
+- Prefill common fixed-date South African public holidays as recurring entries. Users maintain variable-date, observed, election and festive-break holidays for each relevant year as editable master data.
+- A Friday Help Session on a holiday requires a holiday decision even when it was created by the standard Friday rule rather than a teaching occurrence.
+- Printable/PDF output and timetable JSON download/upload are not included.
+- Renaming a group is allowed and existing timetable views display the current group name.
 
 ## 20. Principal risks and mitigations
 
-| Risk                                        | Impact                                   | Mitigation                                                                                                           |
-| ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Browser data is cleared or device is lost   | Loss of browser-local timetables         | Master-data download/upload, clear browser-local limitations, and the ability to recreate and regenerate timetables. |
-| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.              |
-| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions and developer-selected checks appropriate to each change.                     |
-| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.                      |
-| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                                     |
-| Master edits rewrite history                | Incorrect historical costs/timetables    | Immutable generated revisions with relevant snapshots.                                                               |
-| GitHub Pages subpath/routing errors         | Site works locally but not in production | Configure the base path and compatible routing; the person triggering deployment manually checks the deployed site.  |
-| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.                      |
-| Requirements remain ambiguous               | Rework in schema and scheduling          | Resolve Section 19 before solver completion and maintain decision records.                                           |
+| Risk                                        | Impact                                   | Mitigation                                                                                                                      |
+| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Browser data is cleared or device is lost   | Loss of browser-local timetables         | Master-data download/upload, clear browser-local limitations, and the ability to recreate and regenerate timetables.            |
+| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.                         |
+| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions and developer-selected checks appropriate to each change.                                |
+| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.                                 |
+| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                                                |
+| Master edits change generated history       | Incorrect historical costs/timetables    | Store generated topic, instructor, rate, time, and timezone values; intentionally resolve group names from current master data. |
+| GitHub Pages subpath/routing errors         | Site works locally but not in production | Configure the base path and compatible routing; the person triggering deployment manually checks the deployed site.             |
+| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.                                 |
