@@ -133,9 +133,9 @@ export function DataPage({ data, updateData, notify }: MasterPageProps) {
                 This will replace all current master data with{" "}
                 {pending.mainTopics.length} topics, {pending.instructors.length}{" "}
                 instructors, {pending.groups.length} groups and{" "}
-                {pending.holidays.length} holidays. Existing timetable files are
-                not changed, so they will only remain usable if they reference
-                this matching master data.
+                {pending.holidays.length} holidays. Existing browser-local
+                timetables are not changed, so they will only remain usable if
+                they reference this matching master data.
               </p>
               <div className="mt-4 flex gap-2">
                 <Button onClick={replace}>Confirm replacement</Button>

@@ -293,8 +293,9 @@ export function SettingsPage({
             <div>
               <h2 className="text-lg font-semibold">Track timetable changes</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-ink-600">
-                When enabled, published timetable changes will retain who
-                changed what and when inside that timetable’s JSON file.
+                When enabled, draft and generated revision history is retained
+                in the browser-local timetable. Published changes are always
+                audited.
               </p>
             </div>
             <input

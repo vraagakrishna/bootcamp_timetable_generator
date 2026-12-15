@@ -63,8 +63,8 @@ Support the latest two stable versions of Chrome, Edge, Firefox, and Safari. The
 - Automatic timetable generation and useful failure explanations.
 - Calendar, cost, workload, warning, and change-history views.
 - Data persistence in the current browser profile.
-- Separate valid-JSON download/upload for master data and each planning period's timetable.
-- GitHub Actions validation and deployment to GitHub Pages.
+- Valid-JSON download/upload for master data only.
+- GitHub Actions deployment to GitHub Pages.
 
 ### 4.2 Out of scope for the first version
 
@@ -84,9 +84,9 @@ These boundaries must be visible to users: browser-local data is not a shared co
 The application will use four layers:
 
 1. **Presentation layer:** pages, forms, calendars, tables, modals, and accessible feedback.
-2. **Application layer:** use cases such as create plan, resolve flag, generate timetable, publish, replace instructor, import, and export.
+2. **Application layer:** use cases such as create plan, resolve flag, generate timetable, publish, replace instructor, and import/export master data.
 3. **Domain layer:** entities, selected-period calculations, validation rules, session derivation, constraint solving, costing, and explanations. This layer must not depend on React or browser APIs.
-4. **Infrastructure layer:** `localStorage`, schema migrations, clock abstraction, file import/export, and optional browser worker integration.
+4. **Infrastructure layer:** `localStorage`, schema migrations, clock abstraction, master-data file import/export, and optional browser worker integration.
 
 The dependency direction will point inward: UI calls application services, which use domain logic and repository interfaces. Browser persistence must not be called directly from components.
 
@@ -101,7 +101,7 @@ When implementation starts, organize by domain capability rather than by generic
 - timetable generation;
 - publishing and changes;
 - reports;
-- persistence, migrations, and JSON download/upload;
+- persistence, migrations, and master-data JSON download/upload;
 - shared domain primitives and UI controls.
 
 ## 6. Domain and persistence model
@@ -113,8 +113,8 @@ All records will have stable string IDs, a schema version where appropriate, and
 Do not persist one root application document. Store data as separate valid-JSON documents:
 
 - **Master data:** local-storage key `master_data`, downloaded as `master_data.json`. It contains `schemaVersion`, main topics, subtopics, instructors and availability, groups, holidays, month-grouping rules, system settings, and master-data metadata.
-- **Ordinary planning period:** local-storage key `timetable_YYYY-MM`, downloaded as `timetable_YYYY-MM.json`.
-- **Grouped planning period:** one key and file for the complete grouped period, using its canonical key; for example `timetable_2026-12_2027-01` and `timetable_2026-12_2027-01.json`.
+- **Ordinary planning period:** local-storage key `timetable_YYYY-MM`.
+- **Grouped planning period:** one local-storage key for the complete grouped period, using its canonical key; for example `timetable_2026-12_2027-01`.
 
 Each timetable document contains the planning-period identity, monthly plan inputs, flag resolutions, generated revisions/sessions, warnings, status, cost summaries, and every audit entry belonging to that timetable. Audit records must never be stored only in a separate global key.
 
@@ -289,7 +289,7 @@ Because there is no login, `who` cannot be authenticated. The app may ask for a 
 
 When tracking is off, do not retain historical before/after records before publication. Once a timetable is published, every subsequent change must create an immutable revision and audit event regardless of this setting. The setting controls draft and generated history only.
 
-When tracking is on, all change-history records for a timetable are embedded in that timetable's JSON document and therefore travel with its download/upload file.
+When tracking is on, all change-history records for a timetable are embedded in that timetable's browser-local document.
 
 ## 7. Local-storage strategy
 
@@ -303,7 +303,7 @@ Use these exact domain-data keys:
 
 The value at every key must be a complete, independently parseable JSON document. A separate namespaced key may be used for non-domain UI preferences, but it must never contain master records, timetable data, or audits.
 
-Every local-storage load and uploaded file will:
+Every local-storage load and uploaded master-data file will:
 
 1. parse the stored JSON safely;
 2. validate its shape;
@@ -324,30 +324,19 @@ The expected structured data is small enough for `localStorage`, but generated r
 
 If real usage approaches local-storage limits or synchronous writes affect responsiveness, the storage interface can move to IndexedDB without changing domain logic. This is a contingency, not a first-release requirement.
 
-### 7.3 JSON download
+### 7.3 Master-data JSON download
 
-Download is required because clearing site data, using another browser, or changing devices loses local storage.
+Download `master_data` as `master_data.json`. The file must contain one valid master-data document with its document type, schema version, export timestamp, and relevant data. Clearly label it as confidential because it contains instructor information and rates.
 
-- Download `master_data` as `master_data.json`.
-- Download an ordinary period as `timetable_YYYY-MM.json`.
-- Download a grouped period using all canonical member months, for example `timetable_2026-12_2027-01.json`.
-- Each file must contain one valid JSON document with its document type, schema version, export timestamp, application version, and relevant data.
-- A timetable file must include all its planning inputs, flags, warnings, revisions, sessions, state, summaries, and audits.
-- Allow timetable download in every lifecycle and validation state. A draft, impossible, incomplete, or flagged timetable remains downloadable; its status and current validation diagnostics must be preserved rather than misrepresented as valid.
-- A timetable download action must show a reminder that the timetable depends on master data and that the user should also download `master_data.json` to restore or use it elsewhere.
-- Clearly label `master_data.json` as confidential because it contains instructor information and rates.
+Timetable documents are browser-local only and have no JSON download action. Users can recreate the monthly planning inputs and generate a timetable again when needed.
 
-### 7.4 JSON upload
+### 7.4 Master-data JSON upload
 
-- Provide separate upload actions for `master_data.json` and timetable JSON files.
-- Parse uploaded content without executing it, enforce a file-size limit, validate document type and schema, and show a preview before writing local storage.
+- Provide an upload action only for `master_data.json`.
+- Parse uploaded content without executing it, enforce a file-size limit, validate the document type and schema, and show a preview before writing local storage.
 - A master-data upload replaces the complete `master_data` document only after explicit confirmation. It must enforce all required fields and uniqueness rules.
-- A timetable upload writes to the key derived from the planning-period identity inside the file, not blindly from the uploaded file name.
-- A timetable that is structurally valid JSON and matches the timetable schema may be uploaded even when it contains unresolved flags or is operationally invalid. Preserve its status and diagnostics.
-- Validate timetable references against the currently loaded `master_data`. If master data is missing or required IDs cannot be resolved, preserve the uploaded timetable but mark it unavailable for generation/editing, list the missing dependencies, and prompt the user to upload the matching `master_data.json`.
-- Whenever a timetable is uploaded, remind the user that its matching master-data file is also needed for the timetable to work.
-- Replacing an existing document requires confirmation. Do not merge files in the first version.
-- Before replacement, retain a recoverable copy of the affected current document where browser capacity permits.
+- Before replacement, retain a recoverable copy of the current master-data document where browser capacity permits.
+- Do not provide timetable JSON upload.
 
 ### 7.5 Cross-tab behavior
 
@@ -481,7 +470,7 @@ For accurate budget-shortfall messages, calculate a relaxed minimum-cost estimat
 
 Any change to generation-relevant inputs invalidates the current generated result and returns the plan to draft. Published revisions are not silently mutated. There is no separate approval state: the user is responsible for reviewing the generated timetable before selecting Publish.
 
-Publishing immediately downloads the timetable JSON as evidence of the published state. It also locks the budget, Group Plans, and Holiday Flags and removes the Clear Timetable, Save Draft, and Generate Timetable actions. Collapse/Expand and download actions remain available.
+Publishing stores the published state in the timetable's browser-local document. It also locks the budget, Group Plans, and Holiday Flags and removes the Clear Timetable, Save Draft, and Generate Timetable actions. Collapse/Expand actions remain available.
 
 ### 10.2 Regeneration
 
@@ -516,7 +505,7 @@ Published revisions display snapshotted names, rates, topics, settings, and time
 - Dashboard / Planning periods.
 - Master data: topics, instructors, groups, holidays, month groupings, settings.
 - Timetable review / published timetables.
-- Master-data and timetable JSON download/upload.
+- Master-data JSON download/upload.
 
 ### 11.2 Dashboard
 
@@ -596,7 +585,7 @@ Important limitations:
 
 - `localStorage` is not encrypted and is readable by scripts running on the same origin.
 - Anyone with access to the browser profile/device may see instructor details and pay rates.
-- Downloaded JSON files, especially `master_data.json` and instructor timetable reports, contain confidential or personal data and must be handled accordingly.
+- Downloaded `master_data.json` files contain confidential or personal data and must be handled accordingly.
 - GitHub Pages assets and repository content are public if the repository/site is public; real business data must never be committed as fixtures.
 
 Mitigations:
@@ -605,7 +594,7 @@ Mitigations:
 - Avoid third-party analytics and unnecessary remote scripts.
 - Apply a restrictive Content Security Policy where GitHub Pages delivery permits it, plus standard security headers that can be represented in HTML.
 - Sanitize/escape all displayed user text through normal React rendering; do not render arbitrary HTML.
-- Validate imported files before use and cap their accepted size.
+- Validate imported master-data files before use and cap their accepted size.
 - Display privacy and data-download reminders in the application.
 
 If authenticated, shared, or encrypted storage becomes a requirement, a static local-storage architecture will no longer be sufficient and a backend must be planned.
@@ -667,10 +656,10 @@ Exit criterion: no unresolved question changes the core schema or solver interpr
 
 - Scaffold TypeScript, React, Vite, and routing.
 - Define domain types, runtime schemas, repository interfaces, migrations, and local storage.
-- Implement `master_data` and per-period timetable JSON download/upload foundations and invented seed data.
+- Implement `master_data` JSON download/upload, per-period browser storage, and invented seed data.
 - Configure the GitHub Pages workflow and production base path.
 
-Exit criterion: a static shell deploys, versioned sample data persists under the required keys, and download/upload round-trips work.
+Exit criterion: a static shell deploys, versioned sample data persists under the required keys, and the master-data download/upload round-trip works.
 
 ### Phase 2: master data
 
@@ -714,7 +703,7 @@ Exit criterion: a published plan stays historically stable and valid changes rec
 
 - Add user-facing master-data download reminders and operating guidance.
 
-Exit criterion: JSON download/upload is demonstrated and the reference month is accepted by stakeholders. Code checks and verification of the deployed GitHub Pages site remain the deployment operator's responsibility.
+Exit criterion: master-data JSON download/upload is demonstrated and the reference month is accepted by stakeholders. Code checks and verification of the deployed GitHub Pages site remain the deployment operator's responsibility.
 
 ## 18. Definition of done for the first release
 
@@ -723,8 +712,8 @@ The release is complete when:
 - A user can select any configured past or future month and reliably reopen its plan.
 - Selecting either month in a grouped period resolves to one plan and one budget.
 - Master and monthly data survive reload under the required separate local-storage keys.
-- `master_data.json` and each timetable JSON can be downloaded, validated, and uploaded independently.
-- Invalid or unresolved/flagged timetables can be downloaded without losing their status, diagnostics, or audits.
+- `master_data.json` can be downloaded, validated, and uploaded.
+- Timetables persist in their separate browser-local keys and can be generated again; no timetable JSON download or upload is provided.
 - All README hard rules are enforced or a documented product decision explicitly revises them.
 - A valid timetable is deterministic, within budget, and balances eligible instructors' workload and total pay as closely as practical.
 - An invalid timetable is not published and has useful diagnostics.
@@ -760,14 +749,14 @@ Until answered, the recommendations in this document are the implementation assu
 
 ## 20. Principal risks and mitigations
 
-| Risk                                        | Impact                                   | Mitigation                                                                                                          |
-| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Browser data is cleared or device is lost   | Loss of all operational data             | Required JSON downloads/uploads, master-data reminders, visible last-download status, and clear limitations.        |
-| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.             |
-| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions and developer-selected checks appropriate to each change.                    |
-| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.                     |
-| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                                    |
-| Master edits rewrite history                | Incorrect historical costs/timetables    | Immutable generated revisions with relevant snapshots.                                                              |
-| GitHub Pages subpath/routing errors         | Site works locally but not in production | Configure the base path and compatible routing; the person triggering deployment manually checks the deployed site. |
-| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.                     |
-| Requirements remain ambiguous               | Rework in schema and scheduling          | Resolve Section 19 before solver completion and maintain decision records.                                          |
+| Risk                                        | Impact                                   | Mitigation                                                                                                           |
+| ------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Browser data is cleared or device is lost   | Loss of browser-local timetables         | Master-data download/upload, clear browser-local limitations, and the ability to recreate and regenerate timetables. |
+| Local-only data is mistaken for shared data | Conflicting schedules across staff       | Prominent single-browser warning and one designated operational browser/process until a backend exists.              |
+| Date/grouping edge cases                    | Wrong programme month or sessions        | Centralized date-only domain functions and developer-selected checks appropriate to each change.                     |
+| Solver search becomes slow                  | Frozen or delayed UI                     | Constraint ordering, pruning, benchmarks, operation limits, and Web Worker isolation if needed.                      |
+| Failure messages are too generic            | Users cannot repair inputs               | Preserve causal metadata and build explicit diagnostic passes around the solver.                                     |
+| Master edits rewrite history                | Incorrect historical costs/timetables    | Immutable generated revisions with relevant snapshots.                                                               |
+| GitHub Pages subpath/routing errors         | Site works locally but not in production | Configure the base path and compatible routing; the person triggering deployment manually checks the deployed site.  |
+| Confidential data leaks into the repository | Privacy breach                           | Invented fixtures, review gates, no production exports in source control, and privacy guidance.                      |
+| Requirements remain ambiguous               | Rework in schema and scheduling          | Resolve Section 19 before solver completion and maintain decision records.                                           |

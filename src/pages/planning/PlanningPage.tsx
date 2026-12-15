@@ -6,7 +6,6 @@ import {
   ChevronUp,
   ChevronsDown,
   ChevronsUp,
-  Download,
   GripVertical,
   Plus,
   Save,
@@ -30,7 +29,6 @@ import {
 import {
   clearTimetable,
   createTimetableDocument,
-  downloadTimetable,
   loadTimetable,
   saveTimetable,
 } from "../../data/timetableStorage";
@@ -276,18 +274,6 @@ export function PlanningPage({
     }
   };
 
-  const downloadCurrent = () => {
-    downloadTimetable({
-      ...timetable,
-      flags: analysis.flags,
-      diagnostics:
-        timetable.diagnostics.length > 0
-          ? timetable.diagnostics
-          : analysis.diagnostics,
-    });
-    notify("Timetable downloaded. Remember to also download master_data.json.");
-  };
-
   const publishCurrent = () => {
     if (!currentRevision || timetable.status !== "generated") return;
     if (
@@ -305,10 +291,7 @@ export function PlanningPage({
     );
     setTimetable(published);
     setDirty(false);
-    downloadTimetable(published);
-    notify(
-      "Timetable published and downloaded. Remember to also download master_data.json.",
-    );
+    notify("Timetable published.");
   };
 
   const replaceSessionInstructor = (
@@ -472,9 +455,6 @@ export function PlanningPage({
                 <Trash2 size={18} /> Clear Timetable
               </Button>
             )}
-            <Button variant="secondary" onClick={downloadCurrent}>
-              <Download size={18} /> Download JSON
-            </Button>
             {!isPublished && (
               <>
                 <Button variant="secondary" onClick={saveDraft}>
@@ -672,12 +652,6 @@ export function PlanningPage({
           data={data}
           timetable={timetable}
           onReplaceInstructor={replaceSessionInstructor}
-          onDownload={() => {
-            downloadTimetable(timetable);
-            notify(
-              "Timetable downloaded. Remember to also download master_data.json.",
-            );
-          }}
         />
       )}
 
@@ -2021,13 +1995,11 @@ function GeneratedResult({
   revision,
   data,
   timetable,
-  onDownload,
   onReplaceInstructor,
 }: {
   revision: TimetableDocument["revisions"][number];
   data: MasterData;
   timetable: TimetableDocument;
-  onDownload: () => void;
   onReplaceInstructor: (
     sessionId: string,
     currentInstructorId: string,
@@ -2179,9 +2151,6 @@ function GeneratedResult({
               </p>
             </div>
           </div>
-          <Button variant="secondary" onClick={onDownload}>
-            <Download size={18} /> Download JSON
-          </Button>
         </div>
         <Notice tone="success">
           {timetable.status === "published"

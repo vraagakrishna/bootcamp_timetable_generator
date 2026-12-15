@@ -272,7 +272,6 @@ If an instructor in charge of a sub topic part is not available on a session day
 ### 9.3 Changes after publishing
 
 - A published timetable **can be changed**.
-- Publishing automatically downloads the timetable JSON as a point-in-time evidence file.
 - After publication, the budget, Group Plans, and Holiday Flags are read-only. The Clear Timetable, Save Draft, and Generate Timetable actions are no longer available.
 - An instructor may be replaced for one published teaching or Help Session, whether that session is in the past or future. For a Help Session, choose which assigned instructor is being replaced. The replacement does not update instructor master data.
 - Every post-publication change creates a new timetable revision and audit entry, even when "Track timetable changes" is off.
@@ -293,18 +292,15 @@ If an instructor in charge of a sub topic part is not available on a session day
 - A list of flagged days, warnings and rule violations.
 - The change history while tracking is on, plus every change made after publication regardless of that setting.
 
-### 10.1 Download, Upload and Browser Storage
+### 10.1 Master Data Files and Browser Storage
 
 - All master data can be downloaded as one valid JSON file. This includes groups, instructors, main topics, sub topics, holidays, month groupings and all other system settings.
 - Master data is stored in the browser under the local storage key **`master_data`**. The downloaded file is named **`master_data.json`**.
 - Master-data changes made in another tab are applied automatically without navigating away, refreshing the page, or discarding an unfinished timetable. This allows a missing holiday, instructor, group, topic, or setting to be added in another tab and become available immediately in Planning.
-- Each planning period's timetable is stored separately. An ordinary month uses the local storage key **`timetable_YYYY-MM`** and downloads as **`timetable_YYYY-MM.json`**.
-- A grouped planning period is still one timetable. Its key and file name include all member months using the canonical period convention, for example **`timetable_2026-12_2027-01`** and **`timetable_2026-12_2027-01.json`**.
-- The timetable JSON contains the month's planning inputs, generated sessions, flags, warnings, publication state and all audit entries for that timetable.
-- A timetable can be downloaded at any stage, including when it is still invalid or has unresolved flags. Its status and validation issues remain in the JSON.
-- A downloaded master-data or timetable JSON file can be uploaded to populate its corresponding browser data. Every uploaded file is validated before it replaces the matching local data.
-- A timetable depends on the referenced master data. Whenever a timetable is downloaded or uploaded, the application reminds the user to also download or upload **`master_data.json`** so the timetable can be restored and used correctly.
-- Timetables are downloaded and reviewed only as complete planning-period documents. The existing per-month instructor and group calendars provide the filtered views; there is no separate instructor or group JSON download.
+- Each planning period's timetable is stored separately in the browser. An ordinary month uses the local storage key **`timetable_YYYY-MM`**.
+- A grouped planning period is still one timetable and uses all member months in its canonical local storage key, for example **`timetable_2026-12_2027-01`**.
+- Timetables cannot be downloaded or uploaded as JSON. They can be generated again from the master data and monthly planning inputs stored in the browser.
+- Only **`master_data.json`** can be downloaded and uploaded. Every uploaded master-data file is validated before it replaces the matching local data.
 
 ---
 
@@ -376,8 +372,7 @@ The application is implemented as a static React, TypeScript, Vite and Tailwind 
   insufficient help-session coverage and instructor clashes;
 - generated teaching and shared help-session timetables with cost summaries;
 - separate `timetable_YYYY-MM` or grouped-period local-storage documents with
-  embedded audit history; and
-- JSON download for generated, invalid and unresolved timetable documents.
+  embedded audit history.
 
 ### Run locally
 

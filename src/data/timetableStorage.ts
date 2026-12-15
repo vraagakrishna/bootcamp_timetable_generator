@@ -121,15 +121,3 @@ export function clearTimetable(period: PlanningPeriod): TimetableDocument {
   localStorage.removeItem(timetableStorageKey(period));
   return createTimetableDocument(period);
 }
-
-export function downloadTimetable(timetable: TimetableDocument): void {
-  const blob = new Blob([JSON.stringify(timetable, null, 2)], {
-    type: "application/json",
-  });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${timetable.storageKey}.json`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
