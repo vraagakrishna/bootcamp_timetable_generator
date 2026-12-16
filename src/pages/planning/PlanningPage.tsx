@@ -1935,6 +1935,11 @@ function eligibleReplacementInstructors(
   data: MasterData,
 ) {
   if (!session) return [];
+  const assignedInstructorIds = new Set(
+    session.type === "teaching"
+      ? [session.instructorId]
+      : session.instructorIds,
+  );
   const busyInstructorIds = new Set(
     sessions
       .filter((item) => item.id !== session.id && item.date === session.date)
@@ -1946,10 +1951,7 @@ function eligibleReplacementInstructors(
     .filter(
       (instructor) =>
         instructor.id !== currentInstructorId &&
-        !(
-          session.type === "help" &&
-          session.instructorIds.includes(instructor.id)
-        ) &&
+        !assignedInstructorIds.has(instructor.id) &&
         (session.type === "teaching"
           ? instructor.roles.teaching &&
             instructor.teachingRateCents !== null &&
