@@ -6,7 +6,7 @@ A bootcamp runs groups (cohorts) from a recorded start month. The team builds th
 
 This application captures master data (topics, instructors, groups, holidays, settings) and each month's details, then **generates the monthly timetable automatically** and flags anything that needs a human decision.
 
-This document describes the problem and the solution only. It does not choose a programming language, framework or user interface. Those decisions come later.
+This document describes the problem, the solution, and the implemented application behaviour.
 
 ---
 
