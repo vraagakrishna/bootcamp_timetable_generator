@@ -51,6 +51,36 @@ The first version should be a responsive desktop-first web application. Mobile s
 
 Support the latest two stable versions of Chrome, Edge, Firefox, and Safari. The application should function without a network connection after its static assets have loaded, although full Progressive Web App installation is not required for the first release.
 
+### 3.4 Optional Umami Cloud analytics
+
+Analytics are opt-in and must remain disabled unless the deployment explicitly enables them. The implementation uses Umami Cloud for privacy-focused visitor and campaign analytics; it does not send timetable, master-data, instructor, or local-storage contents to Umami.
+
+The application reads these build-time variables:
+
+- `VITE_ENABLE_ANALYTICS`: set to `true` to load the Umami tracker; any other value disables it.
+- `VITE_UMAMI_WEBSITE_ID`: the unique Umami website ID for Bootcamp Timetable Generator.
+
+The tracker is added only by this application's build, so other applications hosted under `vraagakrishna.github.io` are not included unless they independently use the same Umami website ID. The website ID, rather than the shared GitHub Pages hostname, identifies this application in Umami.
+
+For GitHub Pages deployment, configure both values as repository Actions variables under **Settings → Secrets and variables → Actions → Variables**. The deployment workflow passes them to the Vite build. The website ID is not a secret. If analytics are not configured, the default build contains no active tracker. To disable analytics, set `VITE_ENABLE_ANALYTICS` to `false` and redeploy.
+
+The tracking integration is limited to `src/analytics.ts`, its initialization in `src/main.tsx`, and the build environment mapping in `.github/workflows/deploy-pages.yml`. Basic page views and SPA navigation are tracked automatically; custom events are optional and require deliberate future changes.
+
+Verification after deployment:
+
+1. Open the deployed Bootcamp Timetable Generator once.
+2. Select the Bootcamp Timetable Generator website in Umami Cloud and confirm the visit appears.
+3. In browser developer tools, confirm the tracker request contains the configured website ID.
+4. Open the LinkedIn campaign URL below and verify that the visit is attributed to the LinkedIn campaign.
+
+Use this URL in the LinkedIn post:
+
+```text
+https://vraagakrishna.github.io/bootcamp_timetable_generator/?utm_source=linkedin&utm_medium=social&utm_campaign=bootcamp_timetable
+```
+
+Analytics can be removed by deleting the Umami website, removing the repository variables, and redeploying with analytics disabled. The application code must then also remove the tracker integration if analytics will no longer be supported.
+
 ## 4. Scope boundaries
 
 ### 4.1 In scope
